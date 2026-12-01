@@ -28,23 +28,28 @@ export function ensureState(state, cat) {
   const known = new Set([...cat.drinks, ...cat.snacks].map((x) => x.id));
   for (const id of Object.keys(s.stock)) if (!known.has(id)) delete s.stock[id];   // позиции убрали из меню
   s.flavorsOff = s.flavorsOff.filter((id) => cat.flavors.some((f) => f.id === id));   // вкусы, которых больше нет в меню
+  for (const k of ['sessions', 'tries', 'stays']) if (!s[k]) s[k] = {};
+  if (!s.guard) s.guard = { n: 0, from: 0 };
   if (!s.bookings) s.bookings = [];
   if (!s.nextBk) s.nextBk = 1;
   return s;
 }
 
-export const isAdmin = (s, userId) => !!userId && s.admins.includes(userId);
+// Касса открыта владельцу, подтверждённым сотрудникам и тем, кто ввёл код (сессия на смену).
+export const isAdmin = (s, userId, now = Date.now()) => !!userId && (s.admins.includes(userId) || (s.sessions[userId] || 0) > now);
+export const recipients = (s, now) => [...new Set([...s.admins, ...Object.keys(s.sessions).filter((id) => s.sessions[id] > now).map(Number)])];
 
 /** Что видит приложение. Заказы отдаются только кассе. */
 export function view(s, userId, now) {
   const busy = {};
   for (const n in s.busy) if (s.busy[n] > now) busy[n] = s.busy[n];
-  const admin = isAdmin(s, userId);
+  const admin = isAdmin(s, userId, now);
   const booked = {};                                   // занятые интервалы без имён: их видят все
   s.bookings.filter(isActive).forEach((b) => (booked[b.n] = booked[b.n] || []).push([b.start, b.end]));
   const mine = userId ? s.bookings.filter((b) => !b.byAdmin && b.by.id === userId) : [];
   return { now, busy, hookahFree: s.hookahFree, flavorsOff: s.flavorsOff, stock: s.stock, admin, user: !!userId,
-    orders: admin ? s.orders : [], booked, mine, bookings: admin ? s.bookings : [] };
+    orders: admin ? s.orders : [], booked, mine, bookings: admin ? s.bookings : [],
+    viaPin: admin && !s.admins.includes(userId), stays: admin ? s.stays : {} };
 }
 
 export function placeOrder(s, cat, idx, req, user, now) {
@@ -86,7 +91,10 @@ export function placeOrder(s, cat, idx, req, user, now) {
     if (it.type === 'hookah') s.hookahFree -= q; else if (s.stock[id] !== null) s.stock[id] -= q;
     raw.items[id] = q;
   }
-  for (const n of Object.keys(cabins)) { s.busy[n] = now + cabins[n] * HOUR; raw.cabins[n] = s.busy[n]; }
+  for (const n of Object.keys(cabins)) {
+    s.busy[n] = now + cabins[n] * HOUR; raw.cabins[n] = s.busy[n];
+    s.stays[n] = { start: now, end: s.busy[n], h: cabins[n], by: user.name || 'Гость', src: 'order' };
+  }
 
   const order = { no: s.nextNo++, t: now, place, pay: 'cash', status: 'new', total, lines, raw, by: { id: user.id, name: user.name || 'Гость' } };
   s.orders.unshift(order);
@@ -95,7 +103,7 @@ export function placeOrder(s, cat, idx, req, user, now) {
 }
 
 export function adminAction(s, cat, idx, userId, action, p, now) {
-  if (!isAdmin(s, userId)) fail('Нет доступа к кассе.');
+  if (!isAdmin(s, userId, now)) fail('Нет доступа к кассе.');
   p = p || {};
   const order = () => s.orders.find((o) => o.no === p.no) || fail('Заказ не найден.');
   switch (action) {
@@ -115,17 +123,25 @@ export function adminAction(s, cat, idx, userId, action, p, now) {
       if (i >= 0) s.flavorsOff.splice(i, 1); else s.flavorsOff.push(p.f);
       break;
     }
-    case 'occupy':
-      if (!idx.cabins[p.n] || !(int(p.h) >= 1 && p.h <= 12)) fail('Неверная кабина.');
-      s.busy[p.n] = now + p.h * HOUR;
+    case 'occupy': {                                   // сотрудник записывает: кто вошёл, во сколько, на сколько часов
+      const h = Number(p.h), ago = p.ago === undefined ? 0 : Number(p.ago);
+      if (!idx.cabins[p.n] || !(h >= 0.5 && h <= 12 && (h * 2) % 1 === 0) || !(Number.isInteger(ago) && ago >= 0 && ago <= 240)) fail('Неверные данные. Обновите меню.');
+      const start = now - ago * MIN, end = start + h * HOUR;
+      if (end <= now) fail('Это время уже прошло. Укажите больше часов или более позднее начало.');
+      const bk = s.bookings.find((b) => isActive(b) && b.n === Number(p.n) && b.start < end && b.end > now);
+      if (bk) fail(`Кабина №${p.n} забронирована: ${fmtSpan(bk, cat.booking.tzMin)}. Сократите время или отмените бронь.`);
+      s.busy[p.n] = end;
+      s.stays[p.n] = { start, end, h, by: s.names[userId] || '' };
       break;
+    }
     case 'release':
       if (!idx.cabins[p.n]) fail('Неверная кабина.');
-      delete s.busy[p.n];
+      delete s.busy[p.n]; delete s.stays[p.n];
       break;
     case 'extend':
       if (!idx.cabins[p.n]) fail('Неверная кабина.');
       s.busy[p.n] = Math.max(s.busy[p.n] || 0, now) + 30 * MIN;
+      if (s.stays[p.n]) { s.stays[p.n].end = s.busy[p.n]; s.stays[p.n].h += 0.5; }
       break;
     case 'serve':
       order().status = 'done';
@@ -185,6 +201,8 @@ export function sweep(s, cat, now) {
     else if (b.status === 'arrived' && now >= b.end) b.status = 'done';
     if (b.status !== was) changed = true;
   }
+  for (const id of Object.keys(s.sessions)) if (s.sessions[id] <= now) { delete s.sessions[id]; changed = true; }
+  for (const n of Object.keys(s.stays)) if (s.stays[n].end <= now) { delete s.stays[n]; changed = true; }
   const keep = s.bookings.filter((b) => isActive(b) || b.end > now - 24 * HOUR);
   if (keep.length !== s.bookings.length) { s.bookings = keep; changed = true; }
   return changed;
@@ -197,7 +215,7 @@ const overlaps = (s, n, start, end, now) =>
 export function book(s, cat, idx, req, user, now) {
   if (!user) fail('Бронь оформляется в Telegram. Откройте меню через бота.');
   const B = cat.booking, n = int(req.n), start = int(req.start), h = int(req.h);
-  const byAdmin = !!req.asAdmin && isAdmin(s, user.id);
+  const byAdmin = !!req.asAdmin && isAdmin(s, user.id, now);
   const c = idx.cabins[n];
   if (!c) fail('Такой кабины нет. Обновите меню.');
   if (!B.hours.includes(h)) fail('Выберите длительность из списка.');
@@ -217,13 +235,13 @@ export function book(s, cat, idx, req, user, now) {
 /** confirm / decline / arrive — касса; cancel — касса или сам гость. */
 export function bookingAction(s, cat, idx, user, action, id, now, asAdmin) {
   if (!user) fail('Откройте меню через бота.');
-  const admin = isAdmin(s, user.id), acting = admin && !!asAdmin;
+  const admin = isAdmin(s, user.id, now), acting = admin && !!asAdmin;
   const b = s.bookings.find((x) => x.id === id) || fail('Бронь не найдена.');
   const own = !b.byAdmin && b.by.id === user.id;
   if (action === 'cancel') {
     if (!acting && !own) fail('Это не ваша бронь.');
     if (!isActive(b) || (!acting && b.status === 'arrived')) fail('Эта бронь уже закрыта.');
-    if (b.status === 'arrived' && s.busy[b.n] === b.end) delete s.busy[b.n];
+    if (b.status === 'arrived' && s.busy[b.n] === b.end) { delete s.busy[b.n]; delete s.stays[b.n]; }
     b.status = 'cancelled';
     return { b, byGuest: !acting };
   }
@@ -239,10 +257,32 @@ export function bookingAction(s, cat, idx, user, action, id, now, asAdmin) {
     if (now < b.start - 30 * MIN) fail('Отметить приход можно не раньше чем за 30 минут до начала.');
     b.status = 'arrived';
     s.busy[b.n] = b.end;
+    s.stays[b.n] = { start: now, end: b.end, h: b.h, by: b.by.name, src: 'booking' };
     const c = idx.cabins[b.n];
     s.orders.unshift({ no: s.nextNo++, t: now, place: String(b.n), pay: 'cash', status: 'done', total: b.price,
       lines: [[`Кабина №${b.n} · ${c.gen}, бронь ${b.h} ч`, 1, b.price]], raw: { items: {}, cabins: {} }, by: { id: b.by.id, name: b.by.name } });
     return { b };
   }
   fail('Неизвестное действие.');
+}
+
+/* ───────────── Вход сотрудников по коду ───────────── */
+/** hash — SHA-256 введённого кода, defHash — SHA-256 кода по умолчанию (пока владелец не задал свой). Неверный код не бросает ошибку: попытки должны сохраниться. */
+export function tryPin(s, user, hash, defHash, now) {
+  const t = (s.tries[user.id] = s.tries[user.id] || { n: 0, until: 0 }), g = s.guard;
+  if (now - g.from > 15 * MIN) { g.n = 0; g.from = now; }
+  if (t.until > now) return { result: 'locked', mins: Math.ceil((t.until - now) / MIN) };
+  if (g.n >= 30) return { result: 'locked', mins: Math.max(1, Math.ceil((g.from + 15 * MIN - now) / MIN)) };   // перебор с нескольких аккаунтов
+  if (hash && hash === (s.pinHash || defHash)) {
+    t.n = 0; s.sessions[user.id] = now + 12 * HOUR; s.names[user.id] = s.names[user.id] || user.name || 'Сотрудник';
+    return { result: 'ok' };
+  }
+  g.n++; t.n++;
+  if (t.n >= 5) { t.n = 0; t.until = now + 15 * MIN; return { result: 'locked', mins: 15 }; }
+  return { result: 'bad', left: 5 - t.n };
+}
+export function staffOut(s, userId) { delete s.sessions[userId]; }
+export function setPin(s, userId, hash) {
+  if (userId !== s.owner) fail('Менять код может только владелец кассы.');
+  s.pinHash = hash; s.sessions = {}; s.tries = {};              // новый код: все входят заново
 }

@@ -50,19 +50,19 @@ export class Club extends DurableObject {
   book(req, user) {
     return this.run((s, now) => {
       const booking = core.book(s, catalog, idx, req, user, now);
-      return { booking, state: core.view(s, user.id, now), admins: s.admins };
+      return { booking, state: core.view(s, user.id, now), admins: core.recipients(s, now) };
     });
   }
   booking(user, action, id, asAdmin) {
     return this.run((s, now) => {
       const r = core.bookingAction(s, catalog, idx, user, action, id, now, asAdmin);
-      return { booking: r.b, byGuest: !!r.byGuest, state: core.view(s, user.id, now), admins: s.admins };
+      return { booking: r.b, byGuest: !!r.byGuest, state: core.view(s, user.id, now), admins: core.recipients(s, now) };
     });
   }
   order(req, user) {
     return this.run((s, now) => {
       const order = core.placeOrder(s, catalog, idx, req, user, now);
-      return { order, state: core.view(s, user.id, now), notify: s.admins };
+      return { order, state: core.view(s, user.id, now), notify: core.recipients(s, now) };
     });
   }
   admin(userId, action, payload) {
@@ -71,6 +71,12 @@ export class Club extends DurableObject {
       return { state: core.view(s, userId, now) };
     });
   }
+  async pin(user, pin) {
+    const h = /^\d{4}$/.test(pin) ? await sha(pin) : '', d = await sha('1234');
+    return this.run((s, now) => ({ ...core.tryPin(s, user, h, d, now), state: core.view(s, user.id, now) }));
+  }
+  staffOut(user) { return this.run((s, now) => { core.staffOut(s, user.id); return { state: core.view(s, user.id, now) }; }); }
+  setPin(user, hash) { return this.run((s) => { core.setPin(s, user.id, hash); return {}; }); }
   kassa(user) { return this.run((s) => ({ result: core.requestAccess(s, user), owner: s.owner })); }
   decide(ownerId, targetId, allow) { return this.run((s) => ({ done: core.decideAccess(s, ownerId, targetId, allow), name: s.names[targetId] || 'Сотрудник' })); }
   async staff(userId) {
@@ -96,6 +102,7 @@ const hmac = async (key, data) => {
 };
 
 // Telegram присылает этот ключ в заголовке каждого запроса: так воркер отличает Telegram от посторонних.
+const sha = async (v) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('fh-pin:' + v)));
 async function webhookSecret(token) {
   return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('fullhouse:' + token))).slice(0, 48);
 }
@@ -180,6 +187,16 @@ async function api(path, request, env, ctx) {
     return json(r.state);
   }
 
+  if (path === '/api/pin') {                           // вход сотрудника: код проверяется только здесь
+    if (!user) return json({ error: 'Откройте меню через бота.' }, 401);
+    const r = await c.pin(user, String(body.pin || ''));
+    return json(r.ok ? { result: r.result, left: r.left, mins: r.mins, state: r.state } : { error: r.error }, r.ok ? 200 : 409);
+  }
+  if (path === '/api/staff-out') {
+    if (!user) return json({ error: 'Откройте меню через бота.' }, 401);
+    return json((await c.staffOut(user)).state);
+  }
+
   if (path === '/api/admin') {
     if (!user) return json({ error: 'Касса открывается только в Telegram.' }, 401);
     const r = await c.admin(user.id, body.action, body.payload);
@@ -195,10 +212,18 @@ async function onMessage(msg, env) {
 
   if (cmd === '/kassa') {
     const r = await club(env).kassa(user);
-    if (r.result === 'owner') return send(env, chat, 'Касса привязана к вам: вы владелец. Откройте меню — сверху появится переключатель «Касса».\n\nСотрудники получают доступ так: отправляют боту /kassa, а вы подтверждаете. Список сотрудников: /staff', openButton('Открыть кассу'));
+    if (r.result === 'owner') return send(env, chat, 'Касса привязана к вам: вы владелец. Откройте меню — сверху появится переключатель «Касса».\n\nСотрудники получают доступ так: отправляют боту /kassa, а вы подтверждаете. Список сотрудников: /staff\n\nИли сотрудники входят по коду: внизу вкладки «Кабины» кнопка «Вход для сотрудников». Сейчас код 1234, смените командой /pin 5678.', openButton('Открыть кассу'));
     if (r.result === 'already') return send(env, chat, 'У вас уже есть доступ к кассе.', openButton('Открыть кассу'));
     await send(env, r.owner, `${user.name || 'Сотрудник'} просит доступ к кассе.`, { inline_keyboard: [[{ text: 'Разрешить', callback_data: 'adm:ok:' + user.id }, { text: 'Отказать', callback_data: 'adm:no:' + user.id }]] });
     return send(env, chat, 'Запрос отправлен владельцу. Как только он подтвердит, я напишу.');
+  }
+
+  if (cmd === '/pin') {                                // владелец меняет код сотрудников: /pin 5678
+    const pin = (msg.text.split(/\s+/)[1] || '');
+    if (!/^\d{4}$/.test(pin)) return send(env, chat, 'Отправьте команду с четырьмя цифрами, например: /pin 5678');
+    const r = await club(env).setPin(user, await sha(pin));
+    if (r.ok) tg(env, 'deleteMessage', { chat_id: chat, message_id: msg.message_id });
+    return send(env, chat, r.ok ? 'Код сотрудников изменён. Сообщение с кодом я удалил из чата. Все сотрудники войдут заново.' : r.error);
   }
 
   if (cmd === '/staff') {
