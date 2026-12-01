@@ -53,9 +53,9 @@ export class Club extends DurableObject {
       return { booking, state: core.view(s, user.id, now), admins: core.recipients(s, now) };
     });
   }
-  booking(user, action, id, asAdmin) {
+  booking(user, action, id, asAdmin, trusted) {
     return this.run((s, now) => {
-      const r = core.bookingAction(s, catalog, idx, user, action, id, now, asAdmin);
+      const r = core.bookingAction(s, catalog, idx, user, action, id, now, asAdmin, trusted);
       return { booking: r.b, byGuest: !!r.byGuest, state: core.view(s, user.id, now), admins: core.recipients(s, now) };
     });
   }
@@ -212,7 +212,7 @@ async function onMessage(msg, env) {
 
   if (cmd === '/kassa') {
     const r = await club(env).kassa(user);
-    if (r.result === 'owner') return send(env, chat, 'Касса привязана к вам: вы владелец. Откройте меню — сверху появится переключатель «Касса».\n\nСотрудники получают доступ так: отправляют боту /kassa, а вы подтверждаете. Список сотрудников: /staff\n\nИли сотрудники входят по коду: внизу вкладки «Кабины» кнопка «Вход для сотрудников». Сейчас код 1234, смените командой /pin 5678.', openButton('Открыть кассу'));
+    if (r.result === 'owner') return send(env, chat, 'Касса привязана к вам: вы владелец. Откройте меню, нажмите «Касса» и введите код.\n\nСотрудники получают доступ так: отправляют боту /kassa, а вы подтверждаете. Список сотрудников: /staff\n\nИли сотрудники входят по коду: внизу вкладки «Кабины» кнопка «Вход для сотрудников». Сейчас код 1234, смените командой /pin 5678.', openButton('Открыть кассу'));
     if (r.result === 'already') return send(env, chat, 'У вас уже есть доступ к кассе.', openButton('Открыть кассу'));
     await send(env, r.owner, `${user.name || 'Сотрудник'} просит доступ к кассе.`, { inline_keyboard: [[{ text: 'Разрешить', callback_data: 'adm:ok:' + user.id }, { text: 'Отказать', callback_data: 'adm:no:' + user.id }]] });
     return send(env, chat, 'Запрос отправлен владельцу. Как только он подтвердит, я напишу.');
@@ -242,7 +242,7 @@ async function onCallback(q, env) {
   if (bk) {                                            // кнопки «Подтвердить / Отклонить» под заявкой на бронь
     const action = bk[1] === 'ok' ? 'confirm' : 'decline';
     const actor = { id: q.from.id, name: [q.from.first_name, q.from.last_name].filter(Boolean).join(' ') };
-    const r = await club(env).booking(actor, action, Number(bk[2]), true);
+    const r = await club(env).booking(actor, action, Number(bk[2]), true, true);
     await tg(env, 'answerCallbackQuery', { callback_query_id: q.id, text: r.ok ? (action === 'confirm' ? 'Бронь подтверждена' : 'Бронь отклонена') : r.error });
     if (q.message) await tg(env, 'editMessageReplyMarkup', { chat_id: q.message.chat.id, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } });
     if (!r.ok) return;
@@ -257,7 +257,7 @@ async function onCallback(q, env) {
   const result = allow ? `${r.name}: доступ к кассе открыт.` : `${r.name}: доступа к кассе нет.`;
   await tg(env, 'answerCallbackQuery', { callback_query_id: q.id, text: result });
   if (q.message) await tg(env, 'editMessageText', { chat_id: q.message.chat.id, message_id: q.message.message_id, text: result });
-  if (m[1] !== 'rm') await send(env, target, allow ? 'Доступ к кассе открыт. Откройте меню — сверху появится переключатель «Касса».' : 'Владелец не подтвердил доступ к кассе.', allow ? openButton('Открыть кассу') : undefined);
+  if (m[1] !== 'rm') await send(env, target, allow ? 'Доступ к кассе открыт. Откройте меню, нажмите «Касса» и введите код.' : 'Владелец не подтвердил доступ к кассе.', allow ? openButton('Открыть кассу') : undefined);
 }
 
 export default {
