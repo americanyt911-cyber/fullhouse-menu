@@ -13,6 +13,7 @@ import * as core from './core.js';
 
 const APP_URL = 'https://americanyt911-cyber.github.io/fullhouse-menu/';
 const idx = core.indexCatalog(catalog);
+const DEFAULT_PIN_HASH = '5966956b8fc08f0bc9c1c18d170cbe55393b1af9346e22827da9712b1f08b0ca';   // код входа сотрудников по умолчанию (хэш); владелец меняет его командой /pin
 const money = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + catalog.currency;
 
 const WELCOME =
@@ -29,6 +30,7 @@ export class Club extends DurableObject {
     if (!this.s) {                                     // чеки и архив смен лежат отдельно: один ключ в хранилище не вмещает всё
       const m = await this.ctx.storage.get(['state', 'orders', 'shifts']), st = m.get('state');
       this.s = core.ensureState(st && { ...st, orders: m.get('orders') || st.orders || [], shifts: m.get('shifts') || st.shifts || [] }, catalog);
+      if (this.s._reset) { delete this.s._reset; await this.save(this.s); }   // разовый сброс сразу записываем
     }
     return this.s;
   }
@@ -77,7 +79,7 @@ export class Club extends DurableObject {
     });
   }
   async pin(user, pin) {
-    const h = /^\d{4}$/.test(pin) ? await sha(pin) : '', d = await sha('1234');
+    const h = /^\d{4}$/.test(pin) ? await sha(pin) : '', d = DEFAULT_PIN_HASH;
     return this.run((s, now) => ({ ...core.tryPin(s, user, h, d, now), state: core.view(s, user.id, now) }));
   }
   staffOut(user) { return this.run((s, now) => { core.staffOut(s, user.id); return { state: core.view(s, user.id, now) }; }); }
@@ -223,7 +225,7 @@ async function onMessage(msg, env) {
 
   if (cmd === '/kassa') {
     const r = await club(env).kassa(user);
-    if (r.result === 'owner') return send(env, chat, 'Касса привязана к вам: вы владелец. Откройте меню, нажмите «Касса» и введите код.\n\nСотрудники получают доступ так: отправляют боту /kassa, а вы подтверждаете. Список сотрудников: /staff\n\nИли сотрудники входят по коду: внизу вкладки «Кабины» кнопка «Вход для сотрудников». Сейчас код 1234, смените командой /pin 5678.', openButton('Открыть кассу'));
+    if (r.result === 'owner') return send(env, chat, 'Касса привязана к вам: вы владелец. Откройте меню, нажмите «Касса» и введите код.\n\nСотрудники получают доступ так: отправляют боту /kassa, а вы подтверждаете. Список сотрудников: /staff\n\nИли сотрудники входят по коду: внизу вкладки «Кабины» кнопка «Вход для сотрудников». Код меняется командой /pin 5678.', openButton('Открыть кассу'));
     if (r.result === 'already') return send(env, chat, 'У вас уже есть доступ к кассе.', openButton('Открыть кассу'));
     await send(env, r.owner, `${user.name || 'Сотрудник'} просит доступ к кассе.`, { inline_keyboard: [[{ text: 'Разрешить', callback_data: 'adm:ok:' + user.id }, { text: 'Отказать', callback_data: 'adm:no:' + user.id }]] });
     return send(env, chat, 'Запрос отправлен владельцу. Как только он подтвердит, я напишу.');
@@ -301,6 +303,6 @@ export default {
       return text(ok ? 'Готово. Бот подключён, нажмите Start в Telegram.' : 'Не получилось: ' + JSON.stringify({ hook, cmds, menu }), ok ? 200 : 502);
     }
 
-    return text('Full House bot работает. Версия с общими остатками.');
+    return text('Full House bot работает. Запуск 1.');
   },
 };

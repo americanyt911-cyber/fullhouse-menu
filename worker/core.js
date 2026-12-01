@@ -22,8 +22,15 @@ export const itemName = (it) =>
   it.type === 'hookah' ? `Кальян «${it.name}»` : it.name + (it.unit ? ' ' + it.unit.join(' ') : '');
 
 /** Новое состояние, либо дополнение старого позициями, которые появились в меню. */
+const LAUNCH = 'launch-1';                              // один раз очищает боевые данные перед открытием для гостей
+function launchReset(s) {                               // оставляет меню, остатки, владельца и сотрудников; всё остальное с нуля
+  Object.assign(s, { busy: {}, orders: [], shifts: [], bookings: [], nextNo: 1, nextBk: 1, stays: {}, sessions: {}, tries: {}, guard: { n: 0, from: 0 } });
+  delete s.pinHash; s._reset = true;
+}
 export function ensureState(state, cat) {
   const s = state || { busy: {}, hookahFree: cat.hookahTotal, flavorsOff: [], stock: {}, orders: [], nextNo: 1, owner: null, admins: [], names: {} };
+  if (state && s.launch !== LAUNCH) launchReset(s);
+  s.launch = LAUNCH;
   [...cat.drinks, ...cat.snacks].forEach((x) => { if (!(x.id in s.stock)) s.stock[x.id] = x.stock === undefined ? null : x.stock; });
   const known = new Set([...cat.drinks, ...cat.snacks].map((x) => x.id));
   for (const id of Object.keys(s.stock)) if (!known.has(id)) delete s.stock[id];   // позиции убрали из меню
