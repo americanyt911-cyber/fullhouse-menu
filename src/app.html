@@ -90,7 +90,7 @@ ul{list-style:none}
 .sums div{padding:10px 12px;border-radius:14px;background:var(--glass);box-shadow:inset 0 0 0 1px var(--line)}
 .sums small{display:block;font:500 10.5px/1 var(--f-display);letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
 .sums b{display:block;margin-top:6px;font:600 17px/1 var(--f-display);font-variant-numeric:tabular-nums;white-space:nowrap}
-.sums div:last-child b{color:var(--muted)}
+.sums .w b{color:var(--muted)}
 .take{margin-top:8px;border-top:1px solid var(--line)}
 .trow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)}
 .trow .tn{font-size:14px}
@@ -102,6 +102,21 @@ ul{list-style:none}
 .tq button{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font:400 20px/1 var(--f-display);background:rgba(var(--blue-a),.2);box-shadow:inset 0 0 0 1.5px var(--blue)}
 .tq button:disabled{opacity:.3}
 .tq button:active{transform:scale(.9)}
+.ord header .sm{margin-left:auto;padding:6px 12px;font-size:11px}
+.rcp{padding:6px 2px 2px;text-align:center}
+.rcp-brand{font:700 26px/1 var(--f-display);letter-spacing:.14em;text-shadow:-2px 0 10px rgba(var(--red-a),.7),2px 0 10px rgba(var(--blue-a),.8)}
+.rcp-sub{margin-top:6px;font:500 11px/1 var(--f-display);letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+.rcp-meta{margin:14px 0 10px;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.rcp-thx{margin-top:14px;font:500 11px/1.4 var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.rcp .rr{text-align:left}
+.rr{display:flex;align-items:baseline;gap:8px;padding:6px 0;font-size:14px;text-align:left}
+.rr .rn{min-width:0}
+.rr .rq{font:500 13px/1 var(--f-display);color:var(--muted);white-space:nowrap}
+.rr .rs{font:500 15px/1.2 var(--f-display);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rr.tot{margin-top:6px;padding-top:12px;border-top:1px dashed rgba(255,255,255,.3);font:600 17px/1.2 var(--f-display);letter-spacing:.04em}
+.rr.tot .rs{font-size:19px}
+.rep-h{display:flex;justify-content:space-between;margin:18px 0 4px;font:600 13px/1 var(--f-display);letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+.shl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:12px 0;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
 .dots4{display:flex;justify-content:center;gap:16px;margin:22px 0 6px}
 .dots4 i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--fg);transition:background .15s,box-shadow .15s}
 .dots4 i.on{background:var(--blue);box-shadow:0 0 12px var(--blue),inset 0 0 0 1.5px var(--blue)}
@@ -841,33 +856,42 @@ const payLabel = t => (state.pay === 'card' ? 'Оплатить ' : 'Оформ�
 
 /* — Заказы (касса) — */
 function ordHTML(o, i) {
-  const closed = o.status !== 'new';
-  return '<article class="ord' + (closed ? ' done-o' : '') + '" data-no="' + o.no + '" style="--i:' + i + '">' +
-    '<header><b>№' + o.no + '</b><span>' + hhmm(o.t) + ' · ' + placeName(o.place) + ' · ' + (o.pay === 'card' ? 'картой' : 'на кассе') + (o.by ? ' · ' + esc(o.by.name) : '') + '</span>' + (o.ex ? '<em class="tag">пример</em>' : '') + '</header>' +
+  const open = o.status === 'new';
+  const b = (act, label, extra, alt) => '<button type="button" class="sm' + (alt ? ' alt' : '') + '" data-act="' + act + '" data-no="' + o.no + '" ' + (extra || '') + '>' + label + '</button>';
+  return '<article class="ord' + (open ? '' : ' done-o') + '" data-no="' + o.no + '" style="--i:' + i + '">' +
+    '<header><b>№' + o.no + '</b><span>' + hhmm(o.t) + ' · ' + placeName(o.place) + (o.by ? ' · ' + esc(o.by.name) : '') + '</span>' + (o.ex ? '<em class="tag">пример</em>' : '') + b('rcp', 'Чек', '', 1) + '</header>' +
     '<ul>' + o.lines.map(l => '<li><span>' + l[0] + (l[1] > 1 ? ' × ' + l[1] : '') + '</span><span>' + money(l[2]) + '</span></li>').join('') + '</ul>' +
-    '<footer><b>' + money(o.total) + '</b>' + (closed ? '<span class="served">' + (o.status === 'cancelled' ? 'Отменён' : 'Выдан') + '</span>'
-      : '<span class="acts"><button type="button" class="sm alt" data-act="cancel" data-no="' + o.no + '">Отменить</button><button type="button" class="sm" data-act="serve" data-no="' + o.no + '">Выдать</button></span>') + '</footer></article>';
+    '<footer><b>' + money(o.total) + '</b>' + (open ? '<span class="acts">' + b('cancel', 'Отменить', '', 1) + b('serve', 'Наличные', 'data-pay="cash"') + b('serve', 'Карта', 'data-pay="card"') + '</span>'
+      : '<span class="served">' + (o.status === 'cancelled' ? 'Отменён' : 'Выдан · ' + payName(o.pay)) + '</span>') + '</footer></article>';
 }
 const waiting = () => state.orders.filter(o => o.status === 'new').length + (live ? (state.bookings || []).filter(b => b.status === 'pending').length : 0);
 const kindOf = l => l[3] || (/^Кабин/.test(l[0]) ? 'cabin' : /^Кальян/.test(l[0]) ? 'hookah' : 'bar');
-function dayTotals() {                                             // что уже в кассе (выданные заказы) и что ждёт оплаты
-  const t = {done: 0, wait: 0, cabin: 0, hookah: 0, bar: 0, n: 0};
-  state.orders.forEach(o => { if (o.status === 'cancelled') return;
-    if (o.status === 'new') { t.wait += o.total; return; }
-    t.done += o.total; t.n++; o.lines.forEach(l => t[kindOf(l)] += l[2]); });
-  return t;
+function reportOf(orders) {                                        // сколько взяли и сколько денег; остатков здесь нет
+  const R = {n: 0, cancelled: 0, done: 0, wait: 0, cash: 0, card: 0, kinds: {cabin: 0, hookah: 0, bar: 0}, t0: 0, t1: 0}, items = {};
+  orders.forEach(o => {
+    if (o.status === 'cancelled') { R.cancelled++; return; }
+    R.t0 = R.t0 ? Math.min(R.t0, o.t) : o.t; R.t1 = Math.max(R.t1, o.t);
+    if (o.status === 'new') R.wait += o.total; else { R.n++; R.done += o.total; R[o.pay === 'card' ? 'card' : 'cash'] += o.total; o.lines.forEach(l => R.kinds[kindOf(l)] += l[2]); }
+    o.lines.forEach(l => { const k = kindOf(l), name = k === 'cabin' ? l[0].replace(/,.*$/, '') : l[0], m = /(\d+(?:,\d+)?) ч$/.exec(l[0]), q = k === 'cabin' ? (m ? +m[1].replace(',', '.') : 1) : l[1];
+      const it = items[name] || (items[name] = {name, k, q: 0, sum: 0}); it.q += q; it.sum += l[2]; });
+  });
+  const ord = {cabin: 0, hookah: 1, bar: 2};
+  R.list = Object.values(items).sort((a, b) => ord[a.k] - ord[b.k] || a.name.localeCompare(b.name, 'ru'));
+  return R;
 }
+const dayTotals = () => reportOf(state.orders);
 function viewOrderAdmin() {
   const w = waiting(), T = dayTotals(), bks = live ? sortBk(state.bookings || []) : [];
   const orders = state.orders.length ? state.orders.map(ordHTML).join('') : '<p class="note tail">Заказов пока нет. Запись кабины и заказы гостей появятся здесь.</p>';
-  const cell = (k, v) => '<div><small>' + k + '</small><b>' + money(v) + '</b></div>';
+  const cell = (k, v, c) => '<div' + (c ? ' class="' + c + '"' : '') + '><small>' + k + '</small><b>' + money(v) + '</b></div>';
   return head('Касса за смену', T.done, 'в кассе',
-    '<div class="sums">' + cell('Кабины', T.cabin) + cell('Бар', T.bar) + cell('Кальяны', T.hookah) + cell('Ждёт оплаты', T.wait) + '</div>' +
-    '<p class="note">Закрыто заказов: ' + T.n + '. Заказ попадает в кассу, когда вы нажимаете «Выдать».</p>', true) +
+    '<div class="sums">' + cell('Наличные', T.cash) + cell('Картой', T.card) + cell('Кабины', T.kinds.cabin) + cell('Бар', T.kinds.bar) + cell('Кальяны', T.kinds.hookah) + cell('Ждёт оплаты', T.wait, 'w') + '</div>' +
+    '<div class="stack" style="margin-top:12px"><button type="button" class="btn quiet" data-act="rep">Что взяли за смену · по позициям</button></div>' +
+    '<p class="note">Чеков закрыто: ' + T.n + '. Заказ попадает в кассу, когда вы нажимаете «Наличные» или «Карта».</p>', true) +
     (live ? sec('Брони', 0, 0, ' out-board') + (bks.length ? bks.map((b, i) => bkHTML(b, i + 1, true)).join('')
         : '<p class="note tail">Броней нет. Заявка гостя появится здесь и придёт сообщением от бота. Бронь по звонку ставится из карточки кабины.</p>') + sec('Заказы', 1, bks.length + 2, ' out-board') : '') +
     orders +
-    '<div class="stack" style="--i:' + (state.orders.length + 1) + '"><button type="button" class="btn quiet" data-act="reset">' + (live ? 'Закрыть смену и очистить заказы' : 'Сбросить демо к началу') + '</button></div>';
+    '<div class="stack" style="--i:' + (state.orders.length + 1) + '">' + (live ? '<button type="button" class="btn quiet" data-act="shifts">Прошлые смены</button>' : '') + '<button type="button" class="btn quiet" data-act="reset">' + (live ? 'Закрыть смену и очистить заказы' : 'Сбросить демо к началу') + '</button></div>';
 }
 
 const VIEWS = {
@@ -932,13 +956,41 @@ function submitPin() {
   }).catch(e => { sh.busy = false; sh.code = ''; sh.msg = e.message; if (ui.sheet === sh) reSheet(); });
 }
 const takeSum = tk => Object.keys(tk || {}).reduce((t, id) => t + ITEMS[id].price * tk[id], 0);
-function takeHTML() {                                              // «Взяли с собой»: напитки и снеки из бара
-  const sh = ui.sheet, tab = sh.tab || 'drinks', tk = sh.take = sh.take || {};
-  const list = (tab === 'drinks' ? DRINKS : SNACKS).filter(x => state.stock[x.id] !== 0);
-  return '<div class="picker"><h4>Взяли с собой</h4><div class="chips">' + chip('Напитки', tab === 'drinks', 'ttab', 'data-t="drinks"') + chip('Снеки и чипсы', tab === 'snacks', 'ttab', 'data-t="snacks"') + '</div>' +
-    '<div class="take">' + list.map(x => { const q = tk[x.id] || 0, mx = state.stock[x.id] === null ? 20 : Math.min(20, state.stock[x.id]);
-      return '<div class="trow' + (q ? ' on' : '') + '"><span class="tn">' + x.name + (x.unit ? ' <small>' + x.unit.join(' ') + '</small>' : '') + '</span><span class="tp">' + money(x.price) + '</span>' +
-        '<span class="tq"><button type="button" data-act="tk" data-id="' + x.id + '" data-d="-1" aria-label="Меньше"' + (q ? '' : ' disabled') + '>−</button><b>' + q + '</b><button type="button" data-act="tk" data-id="' + x.id + '" data-d="1" aria-label="Больше"' + (q >= mx ? ' disabled' : '') + '>+</button></span></div>'; }).join('') + '</div></div>';
+function takeHTML() {                                              // «Взяли с собой»: напитки, снеки и кальяны
+  const sh = ui.sheet, tab = sh.tab || 'drinks', tk = sh.take = sh.take || {}, hk = id => ITEMS[id].type === 'hookah';
+  const left = x => hk(x.id) ? state.hookahFree - HOOKAHS.reduce((t, h) => t + (h.id !== x.id ? tk[h.id] || 0 : 0), 0) : state.stock[x.id] === null ? 99 : state.stock[x.id];
+  const list = (tab === 'hook' ? HOOKAHS : tab === 'drinks' ? DRINKS : SNACKS).filter(x => left(x) > 0 || tk[x.id]);
+  return '<div class="picker"><h4>Взяли с собой</h4><div class="chips">' + chip('Напитки', tab === 'drinks', 'ttab', 'data-t="drinks"') + chip('Снеки и чипсы', tab === 'snacks', 'ttab', 'data-t="snacks"') + chip('Кальяны', tab === 'hook', 'ttab', 'data-t="hook"') + '</div>' +
+    '<div class="take">' + (list.length ? list.map(x => { const q = tk[x.id] || 0, mx = Math.min(20, left(x) + q);
+      return '<div class="trow' + (q ? ' on' : '') + '"><span class="tn">' + (hk(x.id) ? 'Кальян «' + x.name + '»' : x.name) + (x.unit ? ' <small>' + x.unit.join(' ') + '</small>' : '') + '</span><span class="tp">' + money(x.price) + '</span>' +
+        '<span class="tq"><button type="button" data-act="tk" data-id="' + x.id + '" data-d="-1" aria-label="Меньше"' + (q ? '' : ' disabled') + '>−</button><b>' + q + '</b><button type="button" data-act="tk" data-id="' + x.id + '" data-d="1" aria-label="Больше"' + (q >= mx ? ' disabled' : '') + '>+</button></span></div>'; }).join('')
+      : '<p class="note">Здесь всё закончилось.</p>') + '</div></div>';
+}
+function openSheetObj(o) { ui.sheet = o; reSheet(); document.body.classList.add('sheet-open'); }
+const payName = p => p === 'card' ? 'картой' : 'наличными';
+function receiptHTML() {                                           // чек: каждая позиция отдельной строкой
+  const o = state.orders.find(x => x.no === ui.sheet.receipt); if (!o) return '<p class="note">Чек не найден.</p><div class="stack"><button type="button" class="btn ghost" data-act="close">Закрыть</button></div>';
+  const row = (n, v, c) => '<div class="rr' + (c ? ' ' + c : '') + '"><span class="rn">' + n + '</span><i class="dots"></i><span class="rs">' + v + '</span></div>';
+  return '<div class="rcp"><p class="rcp-brand">FULL HOUSE</p><p class="rcp-sub">smoke &amp; play</p>' +
+    '<p class="rcp-meta">Чек №' + o.no + ' · ' + dayName(o.t) + ', ' + hhmm(o.t) + '<br>' + placeName(o.place) + (o.by ? ' · ' + (o.src === 'staff' ? 'принял: ' : 'гость: ') + esc(o.by.name) : '') + '</p>' +
+    o.lines.map(l => row(l[0] + (l[1] > 1 ? ' × ' + l[1] : ''), money(l[2]))).join('') + row('Итого', money(o.total), 'tot') +
+    '<p class="rcp-meta">' + (o.status === 'cancelled' ? 'Чек отменён' : o.status === 'new' ? 'Ждёт оплаты' : 'Оплата: ' + payName(o.pay) + (o.closedAt ? ' · ' + hhmm(o.closedAt) : '')) + '</p>' +
+    '<p class="rcp-thx">Спасибо, что выбрали Full House</p></div><div class="stack"><button type="button" class="btn ghost" data-act="close">Закрыть</button></div>';
+}
+function reportHTML() {                                            // что взяли за смену и сколько денег; остатки не пишем
+  const sh = ui.sheet, R = sh.report, fd = t => dayName(t) + ', ' + hhmm(t);
+  const row = (n, q, v, c) => '<div class="rr' + (c ? ' ' + c : '') + '"><span class="rn">' + n + '</span><i class="dots"></i>' + (q ? '<span class="rq">' + q + '</span>' : '') + '<span class="rs">' + money(v) + '</span></div>';
+  const part = (k, title) => { const rows = (R.list || []).filter(x => x.k === k); if (!rows.length) return '';
+    return '<p class="rep-h"><span>' + title + '</span><span>' + money(rows.reduce((t, x) => t + x.sum, 0)) + '</span></p>' + rows.map(x => row(esc(x.name), k === 'cabin' ? hw(x.q) : '× ' + x.q, x.sum)).join(''); };
+  return '<h2>' + esc(sh.title || 'Итог смены') + '</h2><p class="state">' + (R.t0 ? fd(R.t0) + ' — ' + fd(R.t1) : 'Заказов нет') + ' · чеков: ' + R.n + (R.cancelled ? ', отменено: ' + R.cancelled : '') + '</p>' +
+    part('cabin', 'Кабины') + part('hookah', 'Кальяны') + part('bar', 'Бар') +
+    row('В кассе', '', R.done, 'tot') + row('Наличными', '', R.cash) + row('Картой', '', R.card) + (R.wait ? row('Ждёт оплаты', '', R.wait) : '') +
+    '<div class="stack"><button type="button" class="btn ghost" data-act="' + (sh.list ? 'shiftsback' : 'close') + '">' + (sh.list ? 'К списку смен' : 'Закрыть') + '</button></div>';
+}
+function shiftsHTML() {
+  const L = ui.sheet.shifts;
+  return '<h2>Прошлые смены</h2>' + (L.length ? L.map((r, i) => '<button type="button" class="shl" data-act="shift" data-i="' + i + '"><span>' + dayName(r.closedAt) + ', ' + hhmm(r.closedAt) + '<br><small class="sub">чеков: ' + r.n + (r.by ? ' · закрыл: ' + esc(r.by) : '') + '</small></span><b class="num">' + money(r.done) + '</b></button>').join('')
+    : '<p class="note">Закрытых смен пока нет.</p>') + '<div class="stack"><button type="button" class="btn ghost" data-act="close">Закрыть</button></div>';
 }
 function staffNow(c, h) {                                          // когда вошли, на сколько и что взяли
   const ago = ui.sheet.ago || 0, end = now() - ago*MIN + h*HOUR, sum = c.price*h + takeSum(ui.sheet.take);
@@ -954,6 +1006,9 @@ function staffBusy() {                                             // кабин
 }
 function sheetHTML() {
   if (ui.sheet.pad) return padHTML();
+  if (ui.sheet.receipt) return receiptHTML();
+  if (ui.sheet.report) return reportHTML();
+  if (ui.sheet.shifts) return shiftsHTML();
   const sh = ui.sheet, n = sh.n, c = CAB[n], b = busy(n), hold = b ? 0 : held(n), nx = nextSpan(n), admin = ui.mode === 'admin', inCart = state.cart.cabins[n];
   const lim = nx ? Math.floor((nx[0] - now())/HOUR) : 99;                  // сколько часов свободно до ближайшей брони
   const spec = (k, v) => v ? '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>' : '';
@@ -1072,10 +1127,10 @@ function push(action, payload) {                                   // дейст
 }
 function localBill(n, take, base, name) {                          // то же, что делает сервер: счёт кабины в заказах
   const lines = (base ? [[name, 1, base]] : []).concat(Object.keys(take).map(id => [fullName(ITEMS[id]), take[id], ITEMS[id].price * take[id]]));
-  Object.keys(take).forEach(id => { if (state.stock[id] !== null) state.stock[id] = Math.max(0, state.stock[id] - take[id]); });
+  Object.keys(take).forEach(id => { if (ITEMS[id].type === 'hookah') state.hookahFree = Math.max(0, state.hookahFree - take[id]); else if (state.stock[id] !== null) state.stock[id] = Math.max(0, state.stock[id] - take[id]); });
   const sum = lines.reduce((t, l) => t + l[2], 0), o = !base && state.orders.find(x => x.place === String(n) && x.status === 'new');
   if (o) { o.lines = o.lines.concat(lines); o.total += sum; if (o.raw) Object.keys(take).forEach(id => o.raw.items[id] = (o.raw.items[id] || 0) + take[id]); return; }
-  state.orders.unshift({no: state.nextNo++, t: now(), place: String(n), pay: 'cash', status: 'new', total: sum, lines, raw: {items: {...take}, cabins: base ? {[n]: state.busy[n]} : {}}, by: {name: 'Вы'}});
+  state.orders.unshift({no: state.nextNo++, t: now(), place: String(n), pay: 'cash', status: 'new', total: sum, lines, raw: {items: {...take}, cabins: base ? {[n]: state.busy[n]} : {}}, by: {name: 'Вы'}, src: 'staff'});
 }
 const ACT = {
   go: el => go(el.dataset.tab),
@@ -1181,7 +1236,14 @@ const ACT = {
     }, reduce ? 150 : 1150);
   },
   again: () => { ui.done = null; go('cabins', true); },
-  serve: el => { const o = state.orders.find(x => x.no === +el.dataset.no); if (!o) return; o.status = 'done'; save(); push('serve', {no: o.no}); render(false); chrome(); toast('Заказ №' + o.no + ' выдан · в кассе ' + money(dayTotals().done)); },
+  serve: el => { const o = state.orders.find(x => x.no === +el.dataset.no); if (!o || o.status !== 'new') return;
+    o.status = 'done'; o.pay = el.dataset.pay === 'card' ? 'card' : 'cash'; o.closedAt = now(); save(); push('serve', {no: o.no, pay: o.pay});
+    render(false); chrome(); toast('Заказ №' + o.no + ' выдан, ' + payName(o.pay) + ' · в кассе ' + money(dayTotals().done)); },
+  rcp: el => openSheetObj({receipt: +el.dataset.no}),
+  rep: () => openSheetObj({report: reportOf(state.orders), title: 'Итог смены'}),
+  shifts: () => { call('/api/shifts', {}).then(j => openSheetObj({shifts: j.shifts})).catch(e => toast(e.message)); },
+  shift: el => { const L = ui.sheet.shifts, r = L[+el.dataset.i]; ui.sheet = {report: r, title: 'Смена, ' + dayName(r.closedAt), list: L}; reSheet(); },
+  shiftsback: () => { ui.sheet = {shifts: ui.sheet.list}; reSheet(); },
   cancel: el => { if (!sure(el, 'Точно отменить?')) return;
     const o = state.orders.find(x => x.no === +el.dataset.no); if (!o || o.status !== 'new') return;
     if (o.raw) {                                                   // вернуть товар и освободить кабины
@@ -1191,7 +1253,11 @@ const ACT = {
     }
     o.status = 'cancelled'; save(); push('cancel', {no: o.no}); render(false); toast('Заказ №' + o.no + ' отменён'); },
   reset: el => {
-    if (live) { if (!sure(el, 'Нажмите ещё раз, чтобы очистить')) return; state.orders = []; save(); push('reset', {}); render(false); toast('Смена закрыта'); return; }
+    if (live) {
+      if (state.orders.some(o => o.status === 'new')) { toast('Есть заказы, которые ещё ждут оплаты. Закройте или отмените их.'); return; }
+      if (!sure(el, 'Нажмите ещё раз, чтобы закрыть смену')) return;
+      const summary = reportOf(state.orders); state.orders = []; save(); push('reset', {summary}); render(false); toast('Смена закрыта, итог в разделе «Прошлые смены»'); return;
+    }
     state = seed(); save(); ui.done = null; ui.dir = 1; render(true); toast('Демо сброшено'); },
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && !el.disabled && ACT[el.dataset.act]) ACT[el.dataset.act](el); });

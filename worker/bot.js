@@ -26,15 +26,20 @@ const openButton = (text) => ({ inline_keyboard: [[{ text, web_app: { url: APP_U
 /** Общее состояние клуба. Один объект на весь клуб, поэтому два заказа не могут забрать один и тот же последний товар. */
 export class Club extends DurableObject {
   async load() {
-    if (!this.s) this.s = core.ensureState(await this.ctx.storage.get('state'), catalog);
+    if (!this.s) {                                     // чеки и архив смен лежат отдельно: один ключ в хранилище не вмещает всё
+      const m = await this.ctx.storage.get(['state', 'orders', 'shifts']), st = m.get('state');
+      this.s = core.ensureState(st && { ...st, orders: m.get('orders') || st.orders || [], shifts: m.get('shifts') || st.shifts || [] }, catalog);
+    }
     return this.s;
   }
+  save(s) { const { orders, shifts, ...rest } = s; return this.ctx.storage.put({ state: rest, orders, shifts }); }
+  async shifts(userId) { const s = await this.load(); return { ok: core.isAdmin(s, userId, Date.now()), shifts: s.shifts }; }
   async run(fn) {
     const s = await this.load();
     try {
       core.sweep(s, catalog, Date.now());
       const out = fn(s, Date.now());
-      await this.ctx.storage.put('state', s);
+      await this.save(s);
       return { ok: true, ...out };
     } catch (e) {
       if (e && e.user) return { ok: false, error: e.message };
@@ -44,7 +49,7 @@ export class Club extends DurableObject {
   }
   async sync(userId) {
     const s = await this.load(), now = Date.now();
-    if (core.sweep(s, catalog, now)) await this.ctx.storage.put('state', s);
+    if (core.sweep(s, catalog, now)) await this.save(s);
     return core.view(s, userId, now);
   }
   book(req, user) {
@@ -195,6 +200,12 @@ async function api(path, request, env, ctx) {
   if (path === '/api/staff-out') {
     if (!user) return json({ error: 'Откройте меню через бота.' }, 401);
     return json((await c.staffOut(user)).state);
+  }
+
+  if (path === '/api/shifts') {                       // архив закрытых смен: только для кассы
+    if (!user) return json({ error: 'Откройте меню через бота.' }, 401);
+    const r = await c.shifts(user.id);
+    return r.ok ? json({ shifts: r.shifts }) : json({ error: 'Нет доступа к кассе.' }, 403);
   }
 
   if (path === '/api/admin') {

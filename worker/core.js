@@ -30,6 +30,7 @@ export function ensureState(state, cat) {
   s.flavorsOff = s.flavorsOff.filter((id) => cat.flavors.some((f) => f.id === id));   // вкусы, которых больше нет в меню
   for (const k of ['sessions', 'tries', 'stays']) if (!s[k]) s[k] = {};
   if (!s.guard) s.guard = { n: 0, from: 0 };
+  if (!s.shifts) s.shifts = [];
   if (!s.bookings) s.bookings = [];
   if (!s.nextBk) s.nextBk = 1;
   return s;
@@ -98,7 +99,7 @@ export function placeOrder(s, cat, idx, req, user, now) {
 
   const order = { no: s.nextNo++, t: now, place, pay: 'cash', status: 'new', total, lines, raw, by: { id: user.id, name: user.name || 'Гость' } };
   s.orders.unshift(order);
-  if (s.orders.length > 300) s.orders.length = 300;
+  if (s.orders.length > 250) s.orders.length = 250;
   return order;
 }
 
@@ -131,24 +132,24 @@ export function adminAction(s, cat, idx, userId, action, p, now) {
       const bk = s.bookings.find((b) => isActive(b) && b.n === Number(p.n) && b.start < end && b.end > now);
       if (bk) fail(`Кабина №${p.n} забронирована: ${fmtSpan(bk, cat.booking.tzMin)}. Сократите время или отмените бронь.`);
       const tk = takeItems(s, idx, p.items), price = c.price * h, name = s.names[userId] || 'Сотрудник';
-      spend(s, p.items);
+      spend(s, idx, p.items);
       s.busy[p.n] = end;
       s.stays[p.n] = { start, end, h, by: name, order: s.nextNo };
       pushOrder(s, { no: s.nextNo++, t: now, place: String(p.n), pay: 'cash', status: 'new', total: price + tk.total,
         lines: [[`Кабина №${p.n} · ${c.gen}, ${hrsRu(h)}`, 1, price, 'cabin'], ...tk.lines],
-        raw: { items: { ...(p.items || {}) }, cabins: { [p.n]: end } }, by: { id: userId, name } });
+        raw: { items: { ...(p.items || {}) }, cabins: { [p.n]: end } }, by: { id: userId, name }, src: 'staff' });
       break;
     }
     case 'tab': {                                      // что взяли с собой позже: добавить в счёт кабины
       if (!idx.cabins[p.n]) fail('Неверная кабина.');
       const tk = takeItems(s, idx, p.items);
       if (!tk.lines.length) fail('Выберите, что добавить.');
-      spend(s, p.items);
+      spend(s, idx, p.items);
       const st = s.stays[p.n], o = st && s.orders.find((x) => x.no === st.order && x.status === 'new');
       if (o) { o.lines.push(...tk.lines); o.total += tk.total; for (const id in p.items) o.raw.items[id] = (o.raw.items[id] || 0) + p.items[id]; }
       else {
         const no = s.nextNo++; if (st) st.order = no;
-        pushOrder(s, { no, t: now, place: String(p.n), pay: 'cash', status: 'new', total: tk.total, lines: tk.lines, raw: { items: { ...p.items }, cabins: {} }, by: { id: userId, name: s.names[userId] || 'Сотрудник' } });
+        pushOrder(s, { no, t: now, place: String(p.n), pay: 'cash', status: 'new', total: tk.total, lines: tk.lines, raw: { items: { ...p.items }, cabins: {} }, by: { id: userId, name: s.names[userId] || 'Сотрудник' }, src: 'staff' });
       }
       break;
     }
@@ -168,9 +169,12 @@ export function adminAction(s, cat, idx, userId, action, p, now) {
       }
       break;
     }
-    case 'serve':
-      order().status = 'done';
+    case 'serve': {                                    // закрыть заказ: как оплатили, когда и кто принял
+      const o = order();
+      if (o.status === 'cancelled') fail('Заказ отменён.');
+      if (o.status === 'new') { o.status = 'done'; o.closedAt = now; o.closedBy = s.names[userId] || ''; if (p.pay === 'cash' || p.pay === 'card') o.pay = p.pay; }
       break;
+    }
     case 'cancel': {
       const o = order();
       if (o.status !== 'new') fail('Этот заказ уже закрыт.');
@@ -184,9 +188,14 @@ export function adminAction(s, cat, idx, userId, action, p, now) {
       o.status = 'cancelled';
       break;
     }
-    case 'reset':
+    case 'reset': {                                    // закрыть смену: итог уходит в архив, чеки очищаются
+      if (s.orders.some((o) => o.status === 'new')) fail('Есть заказы, которые ещё ждут оплаты. Закройте или отмените их.');
+      const sm = p.summary;
+      if (sm && typeof sm === 'object' && JSON.stringify(sm).length < 20000) s.shifts.unshift({ ...sm, closedAt: now, by: s.names[userId] || '' });
+      s.shifts.length = Math.min(s.shifts.length, 31);
       s.orders = [];
       break;
+    }
     default:
       fail('Неизвестное действие.');
   }
@@ -316,14 +325,20 @@ export function setPin(s, userId, hash) {
 const hrsRu = (h) => (h % 1 ? String(h).replace('.', ',') : String(h)) + ' ч';
 function takeItems(s, idx, items) {                    // проверяет всё до изменений, чтобы ошибка ничего не списала
   if (items && (typeof items !== 'object' || Array.isArray(items))) fail('В счёте неверная позиция. Обновите меню.');
-  const lines = []; let total = 0;
+  const lines = []; let total = 0, hk = 0;
   for (const id of Object.keys(items || {})) {
     const it = idx.items[id], q = int(items[id]);
-    if (!it || it.type === 'hookah' || !(q >= 1 && q <= 20)) fail('В счёте неверная позиция. Обновите меню.');
-    if (s.stock[id] !== null && q > s.stock[id]) fail(s.stock[id] > 0 ? `«${itemName(it)}»: осталось ${s.stock[id]} шт.` : `«${itemName(it)}» закончилось.`);
-    lines.push([itemName(it), q, it.price * q, 'bar']); total += it.price * q;
+    if (!it || !(q >= 1 && q <= 20)) fail('В счёте неверная позиция. Обновите меню.');
+    if (it.type === 'hookah') hk += q;
+    else if (s.stock[id] !== null && q > s.stock[id]) fail(s.stock[id] > 0 ? `«${itemName(it)}»: осталось ${s.stock[id]} шт.` : `«${itemName(it)}» закончилось.`);
+    lines.push([itemName(it), q, it.price * q, it.type === 'hookah' ? 'hookah' : 'bar']); total += it.price * q;
   }
+  if (hk > s.hookahFree) fail(s.hookahFree > 0 ? `Свободных кальянов осталось ${s.hookahFree}.` : 'Свободных кальянов сейчас нет.');
   return { lines, total };
 }
-function spend(s, items) { for (const id of Object.keys(items || {})) if (s.stock[id] !== null) s.stock[id] -= items[id]; }
-function pushOrder(s, o) { s.orders.unshift(o); if (s.orders.length > 300) s.orders.length = 300; }
+function spend(s, idx, items) {
+  for (const id of Object.keys(items || {})) {
+    if (idx.items[id].type === 'hookah') s.hookahFree -= items[id]; else if (s.stock[id] !== null) s.stock[id] -= items[id];
+  }
+}
+function pushOrder(s, o) { s.orders.unshift(o); if (s.orders.length > 250) s.orders.length = 250; }
