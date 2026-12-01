@@ -172,7 +172,7 @@ export function adminAction(s, cat, idx, userId, action, p, now) {
     case 'serve': {                                    // закрыть заказ: как оплатили, когда и кто принял
       const o = order();
       if (o.status === 'cancelled') fail('Заказ отменён.');
-      if (o.status === 'new') { o.status = 'done'; o.closedAt = now; o.closedBy = s.names[userId] || ''; if (p.pay === 'cash' || p.pay === 'card') o.pay = p.pay; }
+      if (o.status === 'new') { o.status = 'done'; o.closedAt = now; o.closedBy = s.names[userId] || ''; if (p.pay === 'cash' || p.pay === 'card') o.pay = p.pay; freeCabins(s, o); }
       break;
     }
     case 'cancel': {
@@ -340,5 +340,9 @@ function spend(s, idx, items) {
   for (const id of Object.keys(items || {})) {
     if (idx.items[id].type === 'hookah') s.hookahFree -= items[id]; else if (s.stock[id] !== null) s.stock[id] -= items[id];
   }
+}
+function freeCabins(s, o) {                            // гость расплатился и ушёл: кабина свободна
+  for (const n of Object.keys(s.stays)) if (s.stays[n].order === o.no) { delete s.busy[n]; delete s.stays[n]; }
+  for (const n of Object.keys((o.raw && o.raw.cabins) || {})) if (s.busy[n] === o.raw.cabins[n]) delete s.busy[n];
 }
 function pushOrder(s, o) { s.orders.unshift(o); if (s.orders.length > 250) s.orders.length = 250; }

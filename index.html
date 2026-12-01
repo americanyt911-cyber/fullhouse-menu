@@ -500,26 +500,29 @@ const TABS = ['cabins','hookah','drinks','snacks','order'];
    2. ХРАНИЛИЩЕ. В демо состояние живёт в браузере.
       В боевой версии load/save заменяются запросами к API кассы.
    ════════════════════════════════════════════════════════════════════ */
-const KEY = 'fullhouse-kassa-v6';
+const KEY = 'fullhouse-kassa-v8';
 const HOUR = 36e5, MIN = 6e4;
 function seed() {
   const now = Date.now(), stock = {};
   [...DRINKS, ...SNACKS].forEach(x => stock[x.id] = x.demo !== undefined ? x.demo : x.stock);   // demo: остатки только для показа без сервера
   return {
     t: now,
-    busy: {2: now + 50*MIN, 4: now + 25*MIN, 7: now + 95*MIN},
+    busy: {2: now + 50*MIN, 4: now + 25*MIN},                     // у каждой занятой кабины есть чек
     hookahFree: 4,
     flavorsOff: [],
     stock,
     orders: [
-      {no:103, t: now - 12*MIN, place:'3', pay:'card', total:175600, status:'new', ex:true,
-       lines:[['Кальян «Средний»',1,150000],['Coca-Cola 0,5 л',2,25600]]},
-      {no:102, t: now - 41*MIN, place:'hall', pay:'cash', total:130700, status:'done', ex:true,
+      {no:104, t: now - 95*MIN, place:'4', pay:'cash', total:125600, status:'new', ex:true, src:'staff', by:{name:'Пример'},
+       lines:[['Кабина №4 · PS4, 2 ч',1,100000,'cabin'],['Coca-Cola 0,5 л',2,25600,'bar']], raw:{items:{d21:2}, cabins:{4: now + 25*MIN}}},
+      {no:103, t: now - 10*MIN, place:'2', pay:'cash', total:190000, status:'new', ex:true, src:'staff', by:{name:'Пример'},
+       lines:[['Кабина №2 · PS3, 1 ч',1,40000,'cabin'],['Кальян «Средний»',1,150000,'hookah']], raw:{items:{h12:1}, cabins:{2: now + 50*MIN}}},
+      {no:102, t: now - 41*MIN, place:'hall', pay:'cash', total:130700, status:'done', ex:true, closedAt: now - 30*MIN,
        lines:[['Сет 2',1,110500],['Чипсы Lays средние',1,20200]]},
     ],
-    nextNo: 104,
+    nextNo: 105,
     cart: {items:{}, cabins:{}},
-    booked: {}, mine: [], bookings: [], stays: {},
+    booked: {}, mine: [], bookings: [],
+    stays: {2: {start: now - 10*MIN, end: now + 50*MIN, h: 1, by: 'Пример', order: 103}, 4: {start: now - 95*MIN, end: now + 25*MIN, h: 2, by: 'Пример', order: 104}},
     place: 'hall', pay: 'card',
   };
 }
@@ -890,6 +893,13 @@ function reportOf(orders) {                                        // сколь
   return R;
 }
 const dayTotals = () => reportOf(state.orders);
+function orphanHTML() {                                           // занята, а чека нет: записана до обновления
+  const st = state.stays || {}, list = CABINS.filter(c => busy(c.n) && !(st[c.n] && state.orders.some(o => o.status === 'new' && o.no === st[c.n].order)));
+  if (!list.length) return '';
+  return sec('Кабины без чека', 3, 0, ' out-board') + '<p class="note">Эти кабины заняты, но чека на них нет. Освободите, когда гости ушли.</p>' +
+    list.map(c => '<article class="ord"><header><b>Кабина №' + c.n + '</b><span>' + c.gen + ' · до ' + hhmm(busy(c.n)) + ' · ещё ' + dur(busy(c.n)) + '</span></header>' +
+      '<footer><span></span><span class="acts"><button type="button" class="sm" data-act="free" data-n="' + c.n + '">Освободить</button></span></footer></article>').join('');
+}
 function viewOrderAdmin() {
   const w = waiting(), T = dayTotals(), bks = live ? sortBk(state.bookings || []) : [];
   const orders = state.orders.length ? state.orders.map(ordHTML).join('') : '<p class="note tail">Заказов пока нет. Запись кабины и заказы гостей появятся здесь.</p>';
@@ -897,7 +907,7 @@ function viewOrderAdmin() {
   return head('Касса за смену', T.done, 'в кассе',
     '<div class="sums">' + cell('Наличные', T.cash) + cell('Картой', T.card) + cell('Кабины', T.kinds.cabin) + cell('Бар', T.kinds.bar) + cell('Кальяны', T.kinds.hookah) + cell('Ждёт оплаты', T.wait, 'w') + '</div>' +
     '<div class="stack" style="margin-top:12px"><button type="button" class="btn quiet" data-act="rep">Что взяли за смену · по позициям</button></div>' +
-    '<p class="note">Чеков закрыто: ' + T.n + '. Заказ попадает в кассу, когда вы нажимаете «Наличные» или «Карта».</p>', true) +
+    '<p class="note">Чеков закрыто: ' + T.n + '. Заказ попадает в кассу, когда вы нажимаете «Наличные» или «Карта».</p>', true) + orphanHTML() +
     (live ? sec('Брони', 0, 0, ' out-board') + (bks.length ? bks.map((b, i) => bkHTML(b, i + 1, true)).join('')
         : '<p class="note tail">Броней нет. Заявка гостя появится здесь и придёт сообщением от бота. Бронь по звонку ставится из карточки кабины.</p>') + sec('Заказы', 1, bks.length + 2, ' out-board') : '') +
     orders +
@@ -1184,7 +1194,7 @@ const ACT = {
     if (end <= now()) { toast('Это время уже прошло. Укажите больше часов.'); return; }
     state.busy[n] = end; (state.stays = state.stays || {})[n] = {start: now() - ago*MIN, end, h, by: ''};
     localBill(n, take, CAB[n].price*h, 'Кабина №' + n + ' · ' + CAB[n].gen + ', ' + (h % 1 ? String(h).replace('.', ',') : h) + ' ч');
-    delete state.cart.cabins[n]; save(); push('occupy', {n, h, ago, items: take}); closeSheet(); refreshCabs(n); toast('Кабина №' + n + ' записана до ' + hhmm(end)); },
+    state.stays[n].order = state.orders[0].no; delete state.cart.cabins[n]; save(); push('occupy', {n, h, ago, items: take}); closeSheet(); refreshCabs(n); toast('Кабина №' + n + ' записана до ' + hhmm(end)); },
   tk: el => { const sh = ui.sheet, id = el.dataset.id, m = sh.take = sh.take || {}, q = Math.max(0, Math.min(20, (m[id] || 0) + +el.dataset.d)); if (q) m[id] = q; else delete m[id]; reSheet(); },
   ttab: el => { ui.sheet.tab = el.dataset.t; reSheet(); },
   addtake: () => { const sh = ui.sheet, n = sh.n, take = {...(sh.take || {})}; if (!Object.keys(take).length) return;
@@ -1247,8 +1257,13 @@ const ACT = {
   },
   again: () => { ui.done = null; go('cabins', true); },
   serve: el => { const o = state.orders.find(x => x.no === +el.dataset.no); if (!o || o.status !== 'new') return;
-    o.status = 'done'; o.pay = el.dataset.pay === 'card' ? 'card' : 'cash'; o.closedAt = now(); save(); push('serve', {no: o.no, pay: o.pay});
-    render(false); chrome(); toast('Заказ №' + o.no + ' выдан, ' + payName(o.pay) + ' · в кассе ' + money(dayTotals().done)); },
+    o.status = 'done'; o.pay = el.dataset.pay === 'card' ? 'card' : 'cash'; o.closedAt = now();
+    const freed = Object.keys(state.stays || {}).filter(n => state.stays[n].order === o.no);
+    Object.keys((o.raw && o.raw.cabins) || {}).forEach(n => { if (state.busy[n] === o.raw.cabins[n] && !freed.includes(n)) freed.push(n); });
+    freed.forEach(n => { delete state.busy[n]; if (state.stays) delete state.stays[n]; });
+    save(); push('serve', {no: o.no, pay: o.pay});
+    render(false); chrome(); toast('Заказ №' + o.no + ' выдан, ' + payName(o.pay) + ' · в кассе ' + money(dayTotals().done) + (freed.length ? ' · кабина №' + freed.join(', №') + ' свободна' : '')); },
+  free: el => { const n = +el.dataset.n; delete state.busy[n]; if (state.stays) delete state.stays[n]; save(); push('release', {n}); render(false); chrome(); toast('Кабина №' + n + ' свободна'); },
   rcp: el => openSheetObj({receipt: +el.dataset.no}),
   rep: () => openSheetObj({report: reportOf(state.orders), title: 'Итог смены'}),
   shifts: () => { call('/api/shifts', {}).then(j => openSheetObj({shifts: j.shifts})).catch(e => toast(e.message)); },
