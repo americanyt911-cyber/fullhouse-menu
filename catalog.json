@@ -31,12 +31,13 @@
     {"id":"f13","brand":"Sebero Black","name":"Gumishka","taste":"Мармеладные мишки","tags":["Сладкое"],"str":3,"cool":false}
   ],
   "drinks": [
-    {"id":"d21","cat":"Газировка","name":"Coca-Cola","unit":["0,5","л"],"price":12800,"stock":10,"cap":20,"demo":14},
-    {"id":"d22","cat":"Газировка","name":"Fanta","unit":["0,5","л"],"price":12800,"stock":10,"cap":20,"demo":3},
+    {"id":"d21","cat":"Газировка","name":"Coca-Cola","unit":["0,5","л"],"price":12000,"stock":10,"cap":20,"demo":14},
+    {"id":"d22","cat":"Газировка","name":"Fanta","unit":["0,5","л"],"price":12000,"stock":10,"cap":20,"demo":3},
     {"id":"d23","cat":"Газировка","name":"Coca-Cola","unit":["1","л"],"price":20000,"stock":10,"cap":20},
     {"id":"d24","cat":"Энергетики","name":"Adrenaline","price":25000,"stock":10,"cap":20,"demo":6},
     {"id":"d25","cat":"Энергетики","name":"Gorilla","price":20000,"stock":10,"cap":20,"demo":0},
     {"id":"d26","cat":"Энергетики","name":"18+","price":20000,"stock":10,"cap":20},
+    {"id":"d37","cat":"Энергетики","name":"Flash","price":20000,"stock":10,"cap":20},
     {"id":"d27","cat":"Вода и соки","name":"Вода без газа","price":5000,"stock":20,"cap":40},
     {"id":"d28","cat":"Вода и соки","name":"Вода с газом","price":5000,"stock":20,"cap":40},
     {"id":"d29","cat":"Вода и соки","name":"Сок яблочный","price":25600,"stock":10,"cap":20},
