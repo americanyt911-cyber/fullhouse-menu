@@ -1,0 +1,30 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Каталог</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#0f1115;color:#f4f1ea;font:15px/1.4 -apple-system,system-ui,sans-serif;padding:16px;max-width:420px;margin:auto}
+h1{font-size:22px}.sub{color:#8d8a82;font-size:13px;margin-bottom:12px}
+.chips{display:flex;gap:8px;margin-bottom:14px;overflow:auto}
+.chip{padding:6px 14px;border-radius:99px;background:#1c2028;font-size:13px;white-space:nowrap}
+.chip.on{background:#c8a46a;color:#1a1408;font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.item{background:#171a21;border-radius:18px;overflow:hidden;opacity:0;transform:translateY(20px);animation:in .6s forwards}
+.item:nth-child(2){animation-delay:.1s}.item:nth-child(3){animation-delay:.2s}.item:nth-child(4){animation-delay:.3s}
+@keyframes in{to{opacity:1;transform:none}}
+.ph{height:120px;display:grid;place-items:center;font-size:54px;position:relative;overflow:hidden}
+.ph::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,#fff4 50%,transparent 65%);transform:translateX(-100%);animation:s 3s 1s infinite}
+@keyframes s{to{transform:translateX(100%)}}
+.in{padding:10px 12px 12px}.b{color:#8d8a82;font-size:11px;text-transform:uppercase;letter-spacing:.1em}
+.n{font-size:14px;margin:2px 0 6px}.p{font-weight:700}.l{color:#8d8a82;font-size:12px}
+.bar{position:sticky;bottom:12px;margin-top:16px;background:#c8a46a;color:#1a1408;border-radius:14px;padding:14px;text-align:center;font-weight:600}
+</style></head><body>
+<h1>Мои вещи</h1><div class="sub">Тестовый каталог · фото-заглушки</div>
+<div class="chips"><span class="chip on">Все</span><span class="chip">Обувь</span><span class="chip">Аксессуары</span><span class="chip">Куртки</span></div>
+<div class="grid">
+<div class="item"><div class="ph" style="background:#d9b98a">🧣</div><div class="in"><div class="b">Burberry</div><div class="n">Шарф кашемир</div><div class="p">29 900 ₽</div><div class="l">Москва</div></div></div>
+<div class="item"><div class="ph" style="background:#3a4a6b">👟</div><div class="in"><div class="b">Nike</div><div class="n">Air Max 90, 42</div><div class="p">8 500 ₽</div><div class="l">Москва</div></div></div>
+<div class="item"><div class="ph" style="background:#4a5a45">🧥</div><div class="in"><div class="b">Stone Island</div><div class="n">Куртка, M</div><div class="p">34 000 ₽</div><div class="l">СПб</div></div></div>
+<div class="item"><div class="ph" style="background:#6b3a3a">👜</div><div class="in"><div class="b">Coach</div><div class="n">Сумка кожа</div><div class="p">15 200 ₽</div><div class="l">Москва</div></div></div>
+</div>
+<div class="bar">Написать продавцу</div>
+</body></html>
