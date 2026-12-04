@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Виджет товара — тест</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{--bg:var(--tg-theme-bg-color,#0f1115);--text:var(--tg-theme-text-color,#f4f1ea);--hint:var(--tg-theme-hint-color,#8d8a82);--btn:var(--tg-theme-button-color,#c8a46a);--btn-t:var(--tg-theme-button-text-color,#1a1408)}
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:16px}
+  .card{width:100%;max-width:360px;background:#171a21;border-radius:22px;overflow:hidden;box-shadow:0 20px 50px #0008;opacity:0;transform:translateY(24px) scale(.97);animation:in .7s cubic-bezier(.2,.9,.3,1) forwards}
+  @keyframes in{to{opacity:1;transform:none}}
+  .photo{height:210px;position:relative;overflow:hidden;background:#b98d52}
+  /* клетка шарфа, нарисованная CSS — замени на <img src="фото"> */
+  .scarf{position:absolute;inset:-40%;transform:rotate(-12deg);
+    background:
+      repeating-linear-gradient(90deg,#0000 0 38px,#b3201f66 38px 44px,#0000 44px 82px,#1a1a1a55 82px 86px),
+      repeating-linear-gradient(0deg,#0000 0 38px,#b3201f66 38px 44px,#0000 44px 82px,#1a1a1a55 82px 86px),
+      #d9b98a;
+    animation:drift 9s ease-in-out infinite alternate}
+  @keyframes drift{to{transform:rotate(-8deg) translate(18px,-10px) scale(1.05)}}
+  .shine{position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,#fff5 50%,transparent 65%);transform:translateX(-100%);animation:shine 3.2s 1s infinite}
+  @keyframes shine{to{transform:translateX(100%)}}
+  .tag{position:absolute;top:12px;left:12px;background:#000a;backdrop-filter:blur(6px);padding:4px 10px;border-radius:99px;font-size:12px}
+  .body{padding:16px 18px 18px}
+  .brand{color:var(--hint);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+  h1{font-size:20px;margin:2px 0 10px}
+  .price{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+  .price b{font-size:28px;font-variant-numeric:tabular-nums}
+  .price s{color:var(--hint)}
+  dl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:14px;padding:12px 0;border-block:1px solid #ffffff14}
+  dt{color:var(--hint)} dd{text-align:right}
+  button{margin-top:16px;width:100%;border:0;border-radius:14px;padding:14px;font:600 16px inherit;background:var(--btn);color:var(--btn-t);cursor:pointer;transition:transform .15s}
+  button:active{transform:scale(.97)}
+  .note{margin-top:10px;font-size:11px;color:var(--hint);text-align:center}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="photo"><div class="scarf"></div><div class="shine"></div><span class="tag">● В наличии</span></div>
+  <div class="body">
+    <div class="brand">Burberry · Classic Check</div>
+    <h1>Шарф кашемировый</h1>
+    <div class="price"><b id="p">0</b><span>₽</span><s>48 000 ₽</s></div>
+    <dl>
+      <dt>Состояние</dt><dd>Отличное, как новый</dd>
+      <dt>Материал</dt><dd>100% кашемир</dd>
+      <dt>Размер</dt><dd>168 × 30 см</dd>
+      <dt>Локация</dt><dd>Москва, возможна доставка</dd>
+      <dt>Подлинность</dt><dd>Чек + бирка</dd>
+    </dl>
+    <button id="buy">Написать продавцу</button>
+    <div class="note">Тестовые данные — подставь свои</div>
+  </div>
+</div>
+<script>
+  const tg=window.Telegram&&Telegram.WebApp; if(tg){tg.ready();tg.expand()}
+  // счётчик цены
+  const target=29900,el=document.getElementById('p'),t0=performance.now();
+  (function tick(t){const k=Math.min((t-t0)/1200,1),e=1-Math.pow(1-k,3);
+    el.textContent=Math.round(target*e).toLocaleString('ru-RU');if(k<1)requestAnimationFrame(tick)})(t0);
+  document.getElementById('buy').onclick=()=>{
+    if(tg){tg.HapticFeedback&&tg.HapticFeedback.notificationOccurred('success');tg.openTelegramLink('https://t.me/YOUR_USERNAME')}
+    else alert('В Telegram откроется чат с продавцом');
+  };
+</script>
+</body>
+</html>
