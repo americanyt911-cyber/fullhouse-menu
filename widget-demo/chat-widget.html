@@ -1,0 +1,44 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Виджет-объявление (макет как в Telegram)</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#0b0a12 radial-gradient(circle at 80% 10%,#2a1f3d55,transparent 50%);color:#f2f0f7;font:16px/1.35 -apple-system,system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:14px}
+.bubble{width:100%;max-width:400px;margin:auto;background:#241d33;border-radius:20px;overflow:hidden;position:relative;opacity:0;transform:translateY(30px) scale(.96);animation:in .7s cubic-bezier(.2,.9,.3,1) forwards}
+@keyframes in{to{opacity:1;transform:none}}
+.album{display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:1fr 1fr;height:340px;gap:2px}
+.album div{position:relative;overflow:hidden}
+.a1{grid-row:span 2;background:repeating-linear-gradient(90deg,#111 0 30px,#fff 30px 34px,#111 34px 70px,#777 70px 74px),#111}
+.a1{background:linear-gradient(#0003,#0003),repeating-linear-gradient(90deg,#0a0a0a 0 36px,#e8e8e8 36px 40px,#0a0a0a 40px 84px),#111}
+.a2{background:linear-gradient(135deg,#222,#555 40%,#111)}
+.a3{background:linear-gradient(200deg,#d8c28f,#8b7a4f 60%,#2a2a2a)}
+.album div::after{content:"фото";position:absolute;bottom:8px;left:10px;font-size:11px;color:#fff8;letter-spacing:.1em;text-transform:uppercase}
+.album div::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,#fff3 50%,transparent 65%);transform:translateX(-100%);animation:s 3.5s 1s infinite;z-index:1}
+@keyframes s{to{transform:translateX(100%)}}
+.txt{padding:16px 16px 4px}
+h1{font:600 24px Georgia,serif}
+p{margin:8px 0 14px;font-size:17px}
+.tbl{margin:0 16px;border:1px solid #3b4a8a;border-radius:12px;background:#1c2038;overflow:hidden}
+.row{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #3b4a8a55;opacity:0;animation:in .5s forwards}
+.row:first-child{border-top:0}
+.row:nth-child(1){animation-delay:.5s}.row:nth-child(2){animation-delay:.65s}.row:nth-child(3){animation-delay:.8s}
+.row>div{padding:11px 14px}
+.row>div:first-child{border-right:1px solid #3b4a8a55;color:#d9d6e4}
+.row b{font-weight:600}
+.btns{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 16px 22px}
+.btn{padding:12px 28px;border-radius:99px;font-weight:600;font-size:17px;opacity:0;animation:in .5s forwards;cursor:pointer}
+.g{background:#1f3a2c;color:#5fd16b;animation-delay:1s}
+.bl{background:#4a7fe8;color:#fff;animation-delay:1.15s}
+.meta{position:absolute;right:14px;bottom:6px;font-size:12px;color:#fff8}
+</style></head><body>
+<div class="bubble">
+  <div class="album"><div class="a1"></div><div class="a2"></div><div class="a3"></div></div>
+  <div class="txt"><h1>Шарф Burberry</h1><p>Чёрный шарф, отличное состояние, очень мягкий. Тестовое описание.</p></div>
+  <div class="tbl">
+    <div class="row"><div>＄ Цена</div><div><b>119 000 UZS</b></div></div>
+    <div class="row"><div>🗂 Категория</div><div>👜 Аксессуары</div></div>
+    <div class="row"><div>📍 Город</div><div>Ташкент</div></div>
+  </div>
+  <div class="btns"><div class="btn g">👁 Открыть объявление ↗</div><div class="btn bl">🏪 Все объявления ↗</div></div>
+  <div class="meta">👁 473 5:19 PM</div>
+</div>
+</body></html>
