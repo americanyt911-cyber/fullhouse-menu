@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Заставка бота в цветах сайта агентства. Кадр задаётся функцией render(t), t от 0 до 1 — так ролик зацикливается без шва. */
+  :root{--night:#0B0A09;--emerald:#0D211B;--paper:#F7F3EC;--mute:#A9A093;--gold:#C9A465;--gold-l:#F1DDB0;--gold-d:#9A773F;--hot:#FF8A3C}
+  *{box-sizing:border-box;margin:0}
+  body{width:1280px;height:720px;overflow:hidden;background:var(--night);font-family:Manrope,system-ui,sans-serif;color:var(--paper)}
+  .bg{position:absolute;inset:0;background:radial-gradient(620px 520px at 905px 360px,#163A2E 0%,var(--emerald) 38%,transparent 72%),radial-gradient(900px 500px at 0 720px,rgba(201,164,101,.10),transparent 70%)}
+  .left{position:absolute;left:84px;top:0;height:720px;width:520px;display:flex;flex-direction:column;justify-content:center}
+  .brand{display:flex;align-items:center;gap:14px;font-weight:700;font-size:20px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+  .brand b{font-weight:800;font-size:30px;letter-spacing:.02em;background:linear-gradient(135deg,var(--gold-l),var(--gold) 45%,var(--gold-d));-webkit-background-clip:text;color:transparent}
+  .brand i{width:6px;height:6px;border-radius:50%;background:var(--gold)}
+  h1{margin-top:26px;font-size:104px;line-height:.96;font-weight:800;letter-spacing:-.035em}
+  h1 span{background:linear-gradient(135deg,var(--gold-l),var(--gold) 45%,var(--gold-d));-webkit-background-clip:text;color:transparent}
+  p{margin-top:26px;font-size:29px;line-height:1.32;font-weight:500;color:var(--mute)}
+  .steps{margin-top:38px;display:flex;gap:12px}
+  .step{padding:11px 20px;border-radius:999px;font-size:20px;font-weight:700;border:1.5px solid rgba(236,224,200,.16);color:var(--mute)}
+  .radar{position:absolute;left:645px;top:100px;width:520px;height:520px}
+  .ring{position:absolute;border-radius:50%;border:1.5px solid rgba(228,203,152,.20);left:50%;top:50%;transform:translate(-50%,-50%)}
+  .axis{position:absolute;background:rgba(228,203,152,.11)}
+  .sweep{position:absolute;inset:0;border-radius:50%}
+  .edge{position:absolute;left:50%;top:50%;width:2.5px;height:260px;margin-left:-1.25px;transform-origin:50% 0;background:linear-gradient(to bottom,rgba(241,221,176,0),rgba(241,221,176,.95));border-radius:2px}
+  .core{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--gold-l);box-shadow:0 0 26px 7px rgba(241,221,176,.55)}
+  .blip{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%}
+  .ping{position:absolute;border-radius:50%;border:2px solid;transform:translate(-50%,-50%)}
+  .tag{position:absolute;white-space:nowrap;padding:9px 16px 9px 12px;border-radius:14px;font-size:19px;font-weight:700;background:rgba(21,19,16,.88);border:1.5px solid rgba(228,203,152,.32);display:flex;align-items:center;gap:10px;transform-origin:0 50%}
+  .tag b{display:inline-block;min-width:38px;padding:3px 8px;border-radius:9px;text-align:center;font-weight:800;color:#1A0E05;background:linear-gradient(135deg,#FFC27A,var(--hot))}
+</style></head>
+<body>
+<div class="bg"></div>
+<div class="left">
+  <div class="brand"><b>911</b><i></i>Агентство · Ташкент</div>
+  <h1>Lead<br><span>Radar</span></h1>
+  <p>Горячие клиенты для агентства.<br>Каждый день.</p>
+  <div class="steps"><div class="step">Карты</div><div class="step">Сайты</div><div class="step">Instagram</div></div>
+</div>
+<div class="radar" id="radar">
+  <div class="sweep" id="sweep"></div>
+  <div class="ring" style="width:520px;height:520px"></div><div class="ring" style="width:390px;height:390px"></div>
+  <div class="ring" style="width:260px;height:260px"></div><div class="ring" style="width:130px;height:130px"></div>
+  <div class="axis" style="left:0;right:0;top:50%;height:1.5px"></div><div class="axis" style="top:0;bottom:0;left:50%;width:1.5px"></div>
+  <div class="edge" id="edge"></div><div class="core"></div>
+</div>
+<script>
+  const R = 260, radar = document.getElementById('radar');
+  // угол (по часовой от верха), расстояние от центра 0–1, подпись, оценка
+  const BLIPS = [[38, .62, 'Новая кофейня', 86], [112, .80, '', 0], [158, .46, 'Салон красоты', 79], [214, .70, '', 0], [250, .80, 'Стоматология', 74], [318, .84, '', 0], [344, .34, '', 0]];
+  const els = BLIPS.map(([a, d, label, score]) => {
+    const rad = (a - 90) * Math.PI / 180, x = R + Math.cos(rad) * R * d, y = R + Math.sin(rad) * R * d, hot = !!label;
+    const dot = Object.assign(document.createElement('div'), { className: 'blip' }), ping = Object.assign(document.createElement('div'), { className: 'ping' });
+    dot.style.cssText = `left:${x}px;top:${y}px;background:${hot ? '#FF8A3C' : '#E4CB98'}`;
+    ping.style.cssText = `left:${x}px;top:${y}px;border-color:${hot ? '#FF8A3C' : '#E4CB98'}`;
+    radar.append(ping, dot);
+    let tag = null;
+    if (hot) { tag = Object.assign(document.createElement('div'), { className: 'tag', innerHTML: `<b>${score}</b>${label}` }); tag.style.left = x + 20 + 'px'; tag.style.top = y - 22 + 'px'; radar.append(tag); }
+    return { a, dot, ping, tag, hot };
+  });
+  const steps = [...document.querySelectorAll('.step')];
+  const ease = (x) => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
+  window.render = (t) => {
+    const th = t * 360;
+    document.getElementById('sweep').style.background = `conic-gradient(from ${th}deg, rgba(201,164,101,0) 0deg, rgba(201,164,101,0) 262deg, rgba(228,203,152,.34) 360deg)`;
+    document.getElementById('edge').style.transform = `rotate(${th + 180}deg)`;
+    for (const b of els) {
+      const since = ((th - b.a) % 360 + 360) % 360 / 360;           // доля круга с момента, как луч прошёл точку
+      const glow = Math.exp(-since * 4.2);
+      b.dot.style.opacity = .22 + .78 * glow;
+      b.dot.style.boxShadow = `0 0 ${10 + 26 * glow}px ${4 + 9 * glow}px ${b.hot ? `rgba(255,138,60,${.6 * glow})` : `rgba(228,203,152,${.45 * glow})`}`;
+      const p = Math.min(since / .32, 1), size = 14 + 96 * ease(p);
+      b.ping.style.cssText += `;width:${size}px;height:${size}px;opacity:${(1 - p) * .7}`;
+      if (b.tag) {
+        const show = ease(since / .07) * (1 - ease((since - .62) / .16));
+        b.tag.style.opacity = show; b.tag.style.transform = `translateX(${(1 - show) * -12}px) scale(${.94 + .06 * show})`;
+      }
+    }
+    steps.forEach((s, i) => {
+      const on = ease(Math.sin(Math.PI * Math.min(Math.max((t * 3 - i), 0), 1)));
+      s.style.color = `rgba(${Math.round(169 + (26 - 169) * on)},${Math.round(160 + (14 - 160) * on)},${Math.round(147 + (5 - 147) * on)},1)`;
+      s.style.background = `rgba(228,203,152,${on})`; s.style.borderColor = `rgba(228,203,152,${.16 + .84 * on})`;
+    });
+  };
+  render(0.14);
+</script>
+</body></html>

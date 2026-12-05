@@ -1,0 +1,13 @@
+{
+  // Lead Radar 911 — отдельный воркер. При подключении репозитория в Cloudflare указать Root directory: leadbot
+  "name": "leadbot-911",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  // В папке public лежит заставка, которую бот присылает в приветствии.
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  // База лидов и очередь поиска живут в одном Durable Object.
+  "durable_objects": { "bindings": [{ "name": "HUNTER", "class_name": "Hunter" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hunter"] }],
+  // Раз в час воркер проверяет, не пора ли запускать ежедневный автопоиск.
+  "triggers": { "crons": ["7 * * * *"] }
+}
