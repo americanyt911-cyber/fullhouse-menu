@@ -13,9 +13,9 @@ import json, os, sys, urllib.request
 PRODUCT = {
     "title": "Шарф Burberry",
     "desc": "Чёрный шарф, отличное состояние, очень мягкий.",   # тестовый текст
-    "price": "119 000 UZS",
+    "price": "999 000 UZS",
     "category": "👜 Аксессуары",
-    "city": "Ташкент",
+    "city": "Full Hause",
     "photos": [  # заменить на свои фото (HTTPS-URL или file_id)
         "https://example.com/scarf1.jpg",
         "https://example.com/scarf2.jpg",
