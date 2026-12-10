@@ -455,7 +455,7 @@ footer.ft{padding:clamp(70px,9vw,130px) 0 30px;border-top:1px solid var(--line);
 #mks{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}#mks i{position:absolute;width:1px;height:1px;display:block}
 .stopr{transform:translateZ(11cqw)}
 .stopc{transform:translateZ(11.03cqw);-webkit-mask-image:linear-gradient(160deg,#000 calc(var(--sr,0)*150% - 50%),transparent calc(var(--sr,0)*150% - 8%));mask-image:linear-gradient(160deg,#000 calc(var(--sr,0)*150% - 50%),transparent calc(var(--sr,0)*150% - 8%))}
-.oil{position:absolute;inset:0;transform:translateZ(11.06cqw);opacity:0;pointer-events:none;--sp:0;-webkit-mask:url(img/steak-cooked.webp) center/100% 100% no-repeat;mask:url(img/steak-cooked.webp) center/100% 100% no-repeat;background:linear-gradient(118deg,rgba(255,244,205,0) 38%,rgba(255,244,205,calc(.5*var(--sp))) 47%,rgba(255,244,205,0) 55%),radial-gradient(ellipse calc(var(--sp)*52%) calc(var(--sp)*40%) at 46% 40%,rgba(110,20,8,.34),rgba(110,20,8,.18) 70%,rgba(110,20,8,0) 100%),radial-gradient(ellipse calc(var(--sp)*30%) calc(var(--sp)*18%) at 50% 38%,rgba(255,236,170,.5),rgba(255,214,110,0) 100%),radial-gradient(ellipse calc(var(--sp)*22%) calc(var(--sp)*13%) at 66% 60%,rgba(255,236,170,.4),rgba(255,214,110,0) 100%),radial-gradient(ellipse calc(var(--sp)*20%) calc(var(--sp)*12%) at 30% 64%,rgba(255,236,170,.38),rgba(255,214,110,0) 100%),radial-gradient(ellipse calc(var(--sp)*18%) calc(var(--sp)*11%) at 58% 22%,rgba(255,236,170,.34),rgba(255,214,110,0) 100%),linear-gradient(150deg,rgba(235,168,40,calc(.16*var(--sp))),rgba(255,205,100,calc(.1*var(--sp))))}
+.oil{position:absolute;inset:0;transform:translateZ(11.06cqw);opacity:0;pointer-events:none;--sp:0;-webkit-mask:url(img/steak-cooked.webp) center/100% 100% no-repeat;mask:url(img/steak-cooked.webp) center/100% 100% no-repeat;background:radial-gradient(ellipse calc(var(--sp)*52%) calc(var(--sp)*40%) at 46% 40%,rgba(110,20,8,.34),rgba(110,20,8,.18) 70%,rgba(110,20,8,0) 100%),radial-gradient(ellipse calc(var(--sp)*30%) calc(var(--sp)*18%) at 50% 38%,rgba(222,150,40,.3),rgba(222,150,40,0) 100%),radial-gradient(ellipse calc(var(--sp)*22%) calc(var(--sp)*13%) at 66% 60%,rgba(222,150,40,.26),rgba(222,150,40,0) 100%),radial-gradient(ellipse calc(var(--sp)*20%) calc(var(--sp)*12%) at 30% 64%,rgba(222,150,40,.24),rgba(222,150,40,0) 100%),radial-gradient(ellipse calc(var(--sp)*18%) calc(var(--sp)*11%) at 58% 22%,rgba(222,150,40,.22),rgba(222,150,40,0) 100%),linear-gradient(150deg,rgba(235,168,40,calc(.16*var(--sp))),rgba(255,205,100,calc(.1*var(--sp))))}
 #fx{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
 .cap{position:absolute;left:var(--pad);bottom:clamp(60px,12vh,120px);z-index:3;width:min(380px,40vw);pointer-events:none}
 .cp{position:absolute;left:0;bottom:0;width:100%;opacity:0;transform:translateY(20px);transition:opacity .5s,transform .7s var(--ease);padding-top:16px;border-top:1px solid var(--gold)}
@@ -983,7 +983,7 @@ const heroPin=$('#heroPin'),mover=$('#mover'),tiltEl=$('#tilt'),spinEl=$('#spin'
 const nav=$('#nav'),prog=$('#prog'),hs=$('#signature'),track=$('#track'),hsBar=$('#hsBar'),bgw=$('#bgword'),stage=$('#stage'),xp=$('#xp');
 function sizeHS(){if(innerWidth<=820){hs.style.height='';track.style.transform='';return}hs.style.height=(track.offsetWidth-innerWidth+innerHeight)+'px'}
 const ease=t=>t*t*(3-2*t);
-const SS={stream:0,heat:0,spread:0,drip:false};let prevP=0,lastT=0;
+const SS={stream:0,heat:0,spread:0,drip:false,bottle:0,sIn:0,sTail:0,flow:0};let prevP=0,lastT=0;
 function heroScene(po,t,dt){
   const vh=innerHeight,span=Math.max(1,heroPin.offsetHeight-vh),p=po!==undefined?po:clamp(scrollY/span,0,1);
   t=t||0;
@@ -1005,7 +1005,7 @@ function heroScene(po,t,dt){
   const oa=clamp((p-.31)/.04,0,1);oilEl.style.opacity=(oa*(1-.5*clamp((p-.80)/.10,0,1))).toFixed(3);SS.spread=ease(clamp((p-.32)/.26,0,1));oilEl.style.setProperty('--sp',SS.spread.toFixed(3));SS.drip=p>.40&&p<.86;
   const heat=Math.sin(Math.PI*clamp((p-.44)/.26,0,1));SS.heat=heat;
   stopcEl.style.filter=heat>.02?`drop-shadow(0 0 ${(heat*1.6).toFixed(2)}cqw rgba(255,125,40,${(heat*.85).toFixed(2)}))`:'none';
-  SS.stream=Math.pow(Math.sin(Math.PI*clamp((p-.29)/.19,0,1)),.6);
+  SS.sIn=ease(clamp((p-.285)/.035,0,1));SS.sTail=ease(clamp((p-.47)/.035,0,1));SS.flow=ease(clamp((p-.285)/.03,0,1))*(1-ease(clamp((p-.455)/.03,0,1)));SS.bottle=ease(clamp((p-.24)/.045,0,1))*(1-ease(clamp((p-.49)/.045,0,1)));SS.stream=SS.flow;
   sshEl.style.transform=`translateZ(.2cqw) translate(${3+lift*3}%,${4+lift*4}%) scale(${1+lift*.45})`;sshEl.style.opacity=(.95-lift*.72).toFixed(2);
   /* текст */
   const f=1-clamp(p/.1,0,1);
@@ -1022,54 +1022,66 @@ function sizeFx(){const d=Math.min(devicePixelRatio||1,2),b=fxc.getBoundingClien
 const addP=o=>{if(FP.length<420)FP.push(o)};
 let impactAt=null;
 function impact(){impactAt=true}
-const ST=[],DR=[],HG=[],PUD=[];let stN=0,hitM=null,mkB=null,ptopEl=null;
+const DR=[],HG=[],PUD=[];let hitM=null,mkB=null,ptopEl=null;
 function oilBall(x,y,r,vy){
   const sy=1+Math.min(1,Math.abs(vy||0)*.07),rx=r/Math.sqrt(sy),ry=r*sy*.98;
   fxx.save();fxx.translate(x,y);
-  const g=fxx.createRadialGradient(-rx*.35,-ry*.4,0,0,0,Math.max(rx,ry)*1.05);
-  g.addColorStop(0,'rgba(255,251,222,1)');g.addColorStop(.18,'rgba(252,214,104,1)');g.addColorStop(.6,'rgba(214,142,26,1)');g.addColorStop(1,'rgba(98,52,6,1)');
+  const g=fxx.createRadialGradient(-rx*.3,-ry*.35,0,0,0,Math.max(rx,ry)*1.05);
+  g.addColorStop(0,'rgba(232,170,56,1)');g.addColorStop(.55,'rgba(190,122,22,1)');g.addColorStop(1,'rgba(96,52,8,1)');
   fxx.fillStyle=g;fxx.beginPath();fxx.ellipse(0,0,rx,ry,0,0,6.2832);fxx.fill();
-  fxx.fillStyle='rgba(255,255,245,.9)';fxx.beginPath();fxx.ellipse(-rx*.38,-ry*.42,rx*.2,ry*.14,-.5,0,6.2832);fxx.fill();
+  fxx.restore();
+}
+function drawBottle(sx,sy,k,t){
+  /* бутылка с маслом: стекло, золотая этикетка, масло внутри; горлышко в точке (sx,sy) */
+  const a=(-26-30*k)*Math.PI/180;
+  fxx.save();fxx.translate(sx+(1-k)*150,sy-(1-k)*70);fxx.rotate(a);fxx.scale(.6,.6);fxx.globalAlpha=Math.min(1,k*1.6);
+  const body=()=>{fxx.beginPath();fxx.moveTo(0,-9);fxx.lineTo(74,-9);fxx.bezierCurveTo(100,-9,116,-34,132,-34);fxx.lineTo(318,-34);fxx.quadraticCurveTo(342,-34,342,-14);fxx.lineTo(342,14);fxx.quadraticCurveTo(342,34,318,34);fxx.lineTo(132,34);fxx.bezierCurveTo(116,34,100,9,74,9);fxx.lineTo(0,9);fxx.closePath()};
+  body();let g=fxx.createLinearGradient(0,-34,0,34);g.addColorStop(0,'#1c2a1f');g.addColorStop(.5,'#0c140e');g.addColorStop(1,'#050805');fxx.fillStyle=g;fxx.fill();
+  fxx.save();body();fxx.clip();
+  g=fxx.createLinearGradient(0,-34,0,34);g.addColorStop(0,'rgba(214,150,40,.9)');g.addColorStop(1,'rgba(120,70,10,.9)');fxx.fillStyle=g;
+  fxx.beginPath();fxx.moveTo(6,-9);fxx.lineTo(74,-9);fxx.bezierCurveTo(100,-9,116,-34,132,-34);fxx.lineTo(232+Math.sin(t*3)*3,-34);fxx.lineTo(232+Math.sin(t*3)*3,34);fxx.lineTo(132,34);fxx.bezierCurveTo(116,34,100,9,74,9);fxx.lineTo(6,9);fxx.fill();
+  fxx.fillStyle='rgba(8,12,9,.55)';fxx.fillRect(0,-34,342,68);
+  fxx.fillStyle=(g=fxx.createLinearGradient(0,-34,0,34),g.addColorStop(0,'#e7c777'),g.addColorStop(.5,'#b48a3c'),g.addColorStop(1,'#6f5120'),g);fxx.fillRect(176,-34,104,68);
+  fxx.fillStyle='rgba(20,14,6,.85)';fxx.fillRect(184,-26,88,3);fxx.fillRect(184,23,88,3);
+  fxx.font='700 17px Playfair Display,serif';fxx.textAlign='center';fxx.fillText('ROSSO',228,6);
+  fxx.fillStyle='rgba(255,255,255,.1)';fxx.fillRect(0,-27,342,5);
+  fxx.restore();
+  fxx.fillStyle=(g=fxx.createLinearGradient(0,-12,0,12),g.addColorStop(0,'#e7c777'),g.addColorStop(1,'#6f5120'),g);fxx.fillRect(42,-11,16,22);
+  fxx.fillStyle='#0a0a0a';fxx.fillRect(-3,-11,6,22);
   fxx.restore();
 }
 function drawFx(p,dt,t){
   fxx.clearRect(0,0,fW,fH);
   const R=Math.random,s=clamp(dt*60,.5,2.2);
   if(!hitM){hitM=$('#hitm');mkB=$$('.mkb');ptopEl=$('.ptop')}
-  if(p<.25&&!FP.length&&!impactAt&&!ST.length&&!DR.length&&!HG.length&&!PUD.length)return;
+  if(p<.2&&!FP.length&&!impactAt&&!DR.length&&!HG.length&&!PUD.length)return;
   const hr=fxc.getBoundingClientRect(),r=stopcEl.getBoundingClientRect(),cx=r.left+r.width/2-hr.left,cy=r.top+r.height/2-hr.top,sw=r.width,sh=r.height;
   const hb=hitM.getBoundingClientRect(),hx=hb.left-hr.left,hy=hb.top-hr.top;
   const pr=ptopEl.getBoundingClientRect(),pcx=pr.left+pr.width/2-hr.left,pcy=pr.top+pr.height/2-hr.top,prw=pr.width,prh=pr.height;
   const G=fH*.00052;
-  /* ---- струя: цепочка баллистических точек ---- */
-  if(SS.stream>.02||ST.length){
-    for(let sb=0;sb<2;sb++){
-      const h=s*.5;
-      for(let i=0;i<ST.length;i++){const q=ST[i];q.x+=q.vx*h;q.y+=q.vy*h;q.vy+=G*h}
-      if(SS.stream>.02){
-        const sx=hx+sw*.34+Math.sin(t*2.1)*sw*.012,sy=-26,vy0=fH*.0035,Tf=(-vy0+Math.sqrt(vy0*vy0+2*G*Math.max(40,hy-sy)))/G;
-        const w0=Math.max(5.5,sw*.048)*SS.stream;
-        ST.push({x:sx,y:sy,vx:(hx-sx)/Tf+Math.sin(stN*.11)*.12,vy:vy0,w:w0,vy0});stN++;
-      }
-      while(ST.length&&ST[0].y>=hy){
-        const q=ST.shift(),n=1+(q.w>4?1:0);
-        for(let k=0;k<n;k++){if(R()<.7)DR.push({x:q.x,y:hy,vx:(R()-.5)*3.4+(k?1:-1)*(.8+R()),vy:-(1.2+R()*3.4)*(.55+q.w/9),r:.7+R()*Math.min(3,q.w*.3),k:'sp',gy:hy+4})}
-        if(R()<.35)DR.push({x:q.x,y:hy,vx:(R()-.5)*7,vy:-(.5+R()*1.4),r:.5+R()*.8,k:'sp',gy:hy+3});
-      }
+  /* ---- бутылка и струя: параболический полёт, утончение при ускорении ---- */
+  const bK=SS.bottle;
+  let sx=hx+sw*.3,sy=Math.min(Math.max(120,hy-190),hy-90);
+  if(bK>.01)drawBottle(sx,sy,bK,t);
+  if(SS.sIn>.002&&SS.sTail<.998){
+    const vy0=fH*.0032,Tf=(-vy0+Math.sqrt(vy0*vy0+2*G*(hy-sy)))/G,n=46,f0=SS.sTail,f1=SS.sIn;
+    const w0=Math.max(4,sw*.03)*SS.flow,pts=[];
+    for(let k=0;k<=n;k++){
+      const f=f0+(f1-f0)*k/n,tau=Tf*f,vy=vy0+G*tau;
+      let w=w0*Math.sqrt(vy0/vy);const hd=1-clamp((f1-f)*18,0,1)*0+0;
+      if(f1<1&&k>n-4)w*=.7+.3*(n-k)/4;if(f0>0&&k<4)w*=.5+.5*k/4;
+      if(w<4.5)w*=1+.3*Math.sin(f*60-t*14);
+      pts.push({x:sx+(hx-sx)*f+Math.sin(f*16-t*15)*1.6*f+Math.sin(t*2.1)*sw*.01*(1-f),y:sy+vy0*tau+.5*G*tau*tau,w});
     }
-    if(ST.length){
-      /* ширина утончается при ускорении (сохранение расхода), хвост рвётся на капли */
-      const W=q=>{let w=q.w*Math.sqrt(q.vy0/Math.max(q.vy0,q.vy));if(w<5.5)w*=1+.38*Math.sin(q.y*.07+q.vx*3);return w};
-      const seg=(a,b,w,col)=>{fxx.strokeStyle=col;fxx.lineWidth=w;fxx.beginPath();fxx.moveTo(a.x,a.y);fxx.lineTo(b.x,b.y);fxx.stroke()};
-      fxx.lineCap='round';fxx.lineJoin='round';
-      const joined=[];for(let i=1;i<ST.length;i++){const a=ST[i-1],b=ST[i],wa=W(a),wb=W(b);if(wa>2.4&&wb>2.4)joined.push([a,b,(wa+wb)/2]);else{if(wb>.6)oilBall(b.x,b.y,Math.max(1.1,wb*.62),b.vy)}}
-      for(const[a,b,w]of joined)seg(a,b,w*1.5,'rgba(112,60,6,.95)');
-      for(const[a,b,w]of joined)seg(a,b,w,'rgba(236,170,44,1)');
-      for(const[a,b,w]of joined)seg(a,b,w*.62,'rgba(250,208,96,1)');
-      for(const[a,b,w]of joined){fxx.save();fxx.translate(-w*.2,0);seg(a,b,w*.2,'rgba(255,250,222,.92)');fxx.restore()}
-      /* кончик у мяса: линза масла */
-      const q0=ST[0],w0=W(q0);if(q0.y>hy-70&&w0>2.4){fxx.save();fxx.translate(q0.x,hy);const g=fxx.createRadialGradient(0,0,0,0,0,w0*1.8);g.addColorStop(0,'rgba(255,238,170,.9)');g.addColorStop(.5,'rgba(236,170,44,.7)');g.addColorStop(1,'rgba(236,170,44,0)');fxx.fillStyle=g;fxx.beginPath();fxx.ellipse(0,0,w0*1.9,w0*.8,0,0,6.2832);fxx.fill();fxx.restore();seg(q0,{x:q0.x,y:hy},w0*1.2,'rgba(236,170,44,1)');seg(q0,{x:q0.x,y:hy},w0*.35,'rgba(255,250,222,.9)')}
-    }
+    fxx.lineCap='round';fxx.lineJoin='round';
+    const seg=(a,b,w,col)=>{fxx.strokeStyle=col;fxx.lineWidth=w;fxx.beginPath();fxx.moveTo(a.x,a.y);fxx.lineTo(b.x,b.y);fxx.stroke()};
+    const pass=[[1.45,'rgba(98,52,6,.96)'],[1,'rgba(206,138,26,1)'],[.5,'rgba(232,170,56,1)']];
+    for(const[m,c]of pass)for(let k=1;k<pts.length;k++)seg(pts[k-1],pts[k],Math.max(.8,(pts[k-1].w+pts[k].w)/2*m),c);
+    /* точка входа: масло растекается линзой */
+    if(f1>=1){const q=pts[pts.length-1];fxx.fillStyle='rgba(150,90,12,.8)';fxx.beginPath();fxx.ellipse(q.x,hy+1,q.w*1.5,q.w*.5,0,0,6.2832);fxx.fill();
+      for(let k=0;k<2;k++)if(R()<.8)DR.push({x:q.x+(R()-.5)*q.w,y:hy,vx:(R()-.5)*3.6,vy:-(1.2+R()*3.2)*(.6+q.w/10),r:.6+R()*Math.min(2.6,q.w*.28),k:'sp',gy:hy+4})}
+    /* хвост рвётся на капли */
+    if(f0>0&&R()<.5){const q=pts[0];DR.push({x:q.x,y:q.y,vx:(R()-.5)*.3,vy:2,r:1.2+R()*1.8,k:'sp',gy:hy+4})}
   }
   /* ---- висящие капли: набухают, отрываются ---- */
   const lowest=mkB?mkB.map(m=>{const b=m.getBoundingClientRect();return{x:b.left-hr.left,y:b.top-hr.top}}).sort((a,b)=>b.y-a.y).slice(0,5):[];
@@ -1096,9 +1108,9 @@ function drawFx(p,dt,t){
   for(let i=PUD.length-1;i>=0;i--){
     const q=PUD[i];q.l+=s;q.rx+=(q.mx-q.rx)*.09*s;const k=q.l/300;if(k>=1){PUD.splice(i,1);continue}
     const a=.62*(k<.7?1:(1-k)/.3);fxx.save();fxx.translate(q.x,q.y);
-    const g=fxx.createRadialGradient(0,0,0,0,0,q.rx);g.addColorStop(0,`rgba(250,208,96,${a})`);g.addColorStop(.7,`rgba(214,142,26,${a*.8})`);g.addColorStop(1,'rgba(214,142,26,0)');
+    const g=fxx.createRadialGradient(0,0,0,0,0,q.rx);g.addColorStop(0,`rgba(200,132,24,${a})`);g.addColorStop(.7,`rgba(214,142,26,${a*.8})`);g.addColorStop(1,'rgba(214,142,26,0)');
     fxx.fillStyle=g;fxx.beginPath();fxx.ellipse(0,0,q.rx,q.rx*.38,0,0,6.2832);fxx.fill();
-    fxx.fillStyle=`rgba(255,250,225,${a*.7})`;fxx.beginPath();fxx.ellipse(-q.rx*.3,-q.rx*.08,q.rx*.22,q.rx*.06,0,0,6.2832);fxx.fill();fxx.restore();
+    fxx.restore();
   }
   /* ---- огонь, искры, дым ---- */
   if(SS.heat>.03){
